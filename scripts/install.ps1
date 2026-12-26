@@ -7,9 +7,9 @@
     1) 备份当前 Rime 用户目录（跳过 *.userdb、sync，避免锁文件）；
     2) 下载并校验固定版本的 rime-ice（雾凇拼音）归档，复制方案、词库、Lua、OpenCC；
     3) 覆盖本仓库的用户配置：config\default.custom.yaml、config\rime_ice.schema.yaml、
-       config\rime_ice.custom.yaml，并复制 config\lua\rime_mode.lua；
-    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L、候选键位、模式镜像 Lua）；
-    5) 安装桌面辅助 RimeHint（操作提示条 + 中/英模式徽标 + 本地控制 API）到
+       config\rime_ice.custom.yaml（保留其中已有的输入习惯学习开关），并复制 config\lua\rime_mode.lua；
+    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L/Shift_R: commit_code、候选键位、模式镜像 Lua）；
+    5) 安装桌面辅助 RimeHint（操作提示条 + 可选的中/英模式徽标（默认关闭）+ 本地控制 API）到
        %LOCALAPPDATA%\RimeHint，注册开机自启并启动（-NoHint 可跳过）。
   需要本机已安装小狼毫（Weasel 0.18.x，自动查找 WeaselDeployer.exe / rime.dll）。
 .PARAMETER RimeUserDir
@@ -231,8 +231,8 @@ function Test-WeaselDeployment {
   }
   $bd = Get-Content -LiteralPath (Join-Path $build 'default.yaml') -Raw -Encoding UTF8
   if ($bd -notmatch 'schema:\s*rime_ice') { throw '校验失败：build\default.yaml 首方案不是 rime_ice' }
-  if ($bd -notmatch 'Shift_L:\s*commit_text') { throw '校验失败：build\default.yaml 中 Shift_L: commit_text 未生效' }
-  if ($bd -notmatch 'Shift_R:\s*commit_text') { throw '校验失败：build\default.yaml 中 Shift_R: commit_text 未生效' }
+  if ($bd -notmatch 'Shift_L:\s*commit_code') { throw '校验失败：build\default.yaml 中 Shift_L: commit_code 未生效' }
+  if ($bd -notmatch 'Shift_R:\s*commit_code') { throw '校验失败：build\default.yaml 中 Shift_R: commit_code 未生效' }
   $ls = Get-Content -LiteralPath (Join-Path $UserDir 'rime_ice.schema.yaml') -Raw -Encoding UTF8
   if ($ls -notmatch 'derive/\^\(\[zcs\]\)h/\$1/') { throw '校验失败：模糊音 zh→z 规则未出现在线上 schema' }
   if ($ls -notmatch 'derive/\^\(\[bjdpqtxmnl\]\)in\$/\$1ing/') { throw '校验失败：模糊音 in→ing 规则未出现在线上 schema' }
@@ -246,7 +246,7 @@ function Test-WeaselDeployment {
   if ($bc -notmatch 'accept:\s*"Control\+c",\s*send:\s*Page_Down,\s*when:\s*has_menu') { throw '校验失败：Ctrl+C → Page_Down 未进入 build 候选键位' }
   if ($bc -notmatch 'accept:\s*"Control\+a",\s*send:\s*Page_Up,\s*when:\s*has_menu') { throw '校验失败：Ctrl+A → Page_Up 未进入 build 候选键位' }
   if ($bc -notmatch 'page_size:\s*5') { throw '校验失败：menu/page_size: 5 未生效' }
-  Write-Host '[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_text、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode 均在位'
+  Write-Host '[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_code、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode 均在位'
 }
 
 # ---- main ----
@@ -281,6 +281,12 @@ try {
   if (-not (Test-Path -LiteralPath $RimeUserDir)) { New-Item -ItemType Directory -Path $RimeUserDir -Force | Out-Null }
   $backup = New-RimeBackup -UserDir $RimeUserDir -OutDir $BackupDir
   if ($backup) { Write-Host "[备份] $backup" } else { Write-Host '[备份] 用户目录为空，跳过备份' }
+  $customDst = Join-Path $RimeUserDir 'rime_ice.custom.yaml'
+  $prevLearning = ''
+  if (Test-Path -LiteralPath $customDst) {
+    $prevText = [IO.File]::ReadAllText($customDst, [Text.Encoding]::UTF8)
+    if ($prevText -match '(?m)^\s*translator/enable_user_dict:\s*(true|false)\b') { $prevLearning = $Matches[1].ToLowerInvariant() }
+  }
   foreach ($f in $CopyFiles) {
     $s = Join-Path $src $f
     if (Test-Path -LiteralPath $s) {
@@ -300,6 +306,27 @@ try {
   foreach ($of in $OverlayFiles) {
     Copy-Item -LiteralPath (Join-Path $OverlayDir $of) -Destination (Join-Path $RimeUserDir $of) -Force
   }
+  if ($prevLearning) {
+    $oText = [IO.File]::ReadAllText($customDst, [Text.Encoding]::UTF8)
+    $oNl = if ($oText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $oLines = $oText -split "`r?`n"
+    $foundLearning = $false
+    for ($i = 0; $i -lt $oLines.Length; $i++) {
+      if ($oLines[$i] -match '^([ \t]*)translator/enable_user_dict\s*:') {
+        $oLines[$i] = $Matches[1] + 'translator/enable_user_dict: ' + $prevLearning
+        $foundLearning = $true
+        break
+      }
+    }
+    if ($foundLearning) {
+      [IO.File]::WriteAllText($customDst, ($oLines -join $oNl), (New-Object System.Text.UTF8Encoding($false)))
+    } else {
+      if (-not $oText.EndsWith("`n")) { $oText += $oNl }
+      $oText += '  translator/enable_user_dict: ' + $prevLearning + $oNl
+      [IO.File]::WriteAllText($customDst, $oText, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    Write-Host ("[保留] rime_ice.custom.yaml 的输入习惯学习开关 translator/enable_user_dict: " + $prevLearning)
+  }
   $luaDstDir = Join-Path $RimeUserDir 'lua'
   if (-not (Test-Path -LiteralPath $luaDstDir)) { New-Item -ItemType Directory -Path $luaDstDir -Force | Out-Null }
   Copy-Item -LiteralPath (Join-Path $OverlayDir ('lua\' + $OverlayLua)) -Destination (Join-Path $luaDstDir $OverlayLua) -Force
@@ -312,7 +339,7 @@ try {
     } else {
       Write-Host '[提示条] 跳过安装 RimeHint（-NoHint）'
     }
-    Write-Host '[完成] 安装并部署成功。中 / 英切换用 Shift（徽标显示 中/英）；操作提示 API 见 scripts\hint.ps1；回滚见 docs\REPORT.md 或 scripts\rollback.ps1。'
+    Write-Host '[完成] 安装并部署成功。中 / 英切换用 Shift：组字中按 Shift 上屏原始字母并切英文，任务栏自带中/英显示；操作提示 API 见 scripts/hint.ps1；用户词典/学习开关见 scripts/userdict.ps1；回滚见 docs/REPORT.md 或 scripts/rollback.ps1。'
     if ($backup) { Write-Host ("[回滚命令] powershell -ExecutionPolicy Bypass -File .\scripts\rollback.ps1 -BackupZip `"" + $backup + "`"") }
   } else {
     Write-Host '[跳过] -SkipDeploy：未部署、未校验，也未安装 RimeHint。'

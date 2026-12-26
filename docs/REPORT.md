@@ -1,6 +1,6 @@
 # 小狼毫（Weasel）输入体验升级报告
 
-日期：2026-12-26 初版，2026-12-27 增订（Asia/Shanghai）  
+日期：2026-12-26 初版，2026-12-27 多次增订（Asia/Shanghai；最终状态见第十节）
 对象：`%APPDATA%\Rime`（Windows 11，Weasel 0.18.0，librime 1.18.0，pid 23056 未重启）  
 方法：评测 → 快照 → 晋级（ODR 已按你的决定不做）
 
@@ -10,11 +10,13 @@
 
 已完成升级并实机验证，输入体验有三个可感知变化：
 
-1. **按 Shift 切英文的行为对齐了**：左 Shift 原来在打拼音过程中是「临时英文」——空格上屏英文后会自动弹回中文；现在改为和右 Shift 一样「提交当前已打的中文、切到英文并保持」，连续打多个英文词不会掉回中文；空闲时再按 Shift 切回中文。
+1. **按 Shift 时原样上屏已敲字母并切英文（最终行为，`commit_code`）**：组字 `shita` 时按左右 Shift 任意一个，上屏的是字母 `shita`（不是候选「是他」），随后切到英文并保持——`hello world` 直接进正文；再按 Shift 切回中文正常组字。中间版本曾按 `commit_text` 先提交中文，已在 2026-12-27 第三轮按反馈替换（见第十节）。
 2. **词库换成雾凇拼音（rime-ice）**：默认方案由朙月拼音·简化字切到 `rime_ice`，补上了「大模型 / 智能体」等新词。
 3. **补上了核心模糊音**：z/zh、c/ch、s/sh 互认；in/ing 互认（但排除 y 开头的 yin/ying，避免「抖音」被读音相近的「都应」压过）。
 
 76 条自建评测集上，首候选命中率 **81.58% → 98.68%**，首屏命中率 **81.58% → 100%**，平均 MRR **0.8158 → 0.9934**。真实记事本里也完成了 GUI 冒烟（截图与保存文本见下）。
+
+**另两项最终状态**：可选择的中/英浮标已按反馈默认关闭（任务栏输入法图标本身已有中/英标注），提示条仍保留；个人词频自动学习原本就在工作（`rime_ice.userdb` 已累积 250 条、累计提交 524 次），本轮新增 `scripts/userdict.ps1` 来查看、导出、备份、合并导入与开关学习。
 
 ## 二、改了什么
 
@@ -23,21 +25,24 @@
 | 默认方案 | `luna_pinyin_simp`（朙月拼音·简化字） | `rime_ice`（雾凇拼音），旧方案保留在切换列表 |
 | 词库 | 朙月拼音自带词库（约 70,782 行） | rime-ice：`cn_dicts` 约 45MB（含 8105/41448/base/ext/others/tencent 等）+ 英文词库 + 联想/日期等 Lua |
 | 模糊音 | 未开启 | 4 条：`^([zcs])h→$1`、`^([zcs])([^h])→$1h$2`、`^([bjdpqtxmnl])in$→$1ing`、`^([bjdpqtxmnl])ing$→$1in` |
-| 左 Shift | 默认 `inline_ascii`：组字中临时英文，上屏后回中文 | `commit_text`：组字中先提交已有中文，再进英文并保持；空闲时按 Shift 切回中文 |
+| 左右 Shift（最终） | 左 Shift 默认 `inline_ascii`（上屏后弹回中文）；右 Shift 默认 `commit_text`/上游覆盖为 `noop`；中间版本曾改成提中文的 `commit_text` | **`commit_code`**：组字中把已敲字母原样上屏（`shita`→`shita`，不选中文）并切英文保持；空闲时按一下切中/英；左、右 Shift 行为一致 |
 
 落盘位置：
 
-- `%APPDATA%\Rime\default.custom.yaml`：`schema_list` 第一项改为 `rime_ice`，并加 `ascii_composer/switch_key/Shift_L: commit_text`。
+- `%APPDATA%\Rime\default.custom.yaml`：`schema_list` 第一项改为 `rime_ice`；最终 `ascii_composer/switch_key/Shift_L` 与 `Shift_R` 均为 `commit_code`（历史版本一度用 `commit_text`）。
 - `%APPDATA%\Rime\rime_ice.schema.yaml`：`speller/algebra` 顶部启用上述 4 条规则（其余规则原样保留）。
+- `%APPDATA%\Rime\rime_ice.custom.yaml`：搜狗式候选键位（5 个/页、Tab/Shift+Tab 高亮、Ctrl+C/A 翻页）+ `translator/enable_user_dict: true`（学习开关）；`lua\rime_mode.lua`：仅为可选浮标发布真实 `ascii_mode`。
 - 同时复制 rime-ice 的 `cn_dicts/`、`en_dicts/`、`opencc/`、`lua/`、`melt_eng.*`、`radical_pinyin.*` 等配套文件。
 
-### Shift 行为（隔离探针结果）
+### Shift 行为（历史阶段：`commit_text` 的隔离探针结果）
+
+> 下表反映 2026-12-27 白天的中间版本；最终 `commit_code` 行为断言与实测见第十节。保留此表作为迭代记录。
 
 | 场景 | 键序列 | 结果 |
 |---|---|---|
 | 空状态切英文并保持 | `{shift} hello{space} world` | 通过 `hello world`，结束仍为英文 |
 | 组字中按左 Shift（修复前） | `nihao{shift} hello{space}` | 候选串变成 `nihaohello`，空格只上屏英文，随后回到中文（原痛点） |
-| 组字中按左 Shift（修复后） | `nihao{shift} hello{space} world` | 先提交「你好」，随后 `hello world` 直接上屏并保持英文 |
+| 组字中按左 Shift（中间版 commit_text） | `nihao{shift} hello{space} world` | 先提交「你好」，随后 `hello world` 直接上屏并保持英文 |
 | 中英往返 | `{shift} hello{shift} nihao{space}` | 通过 `hello`，提交「你好」，结束为中文 |
 | 长按不误触 | 按住左 Shift 650ms 再松开 | 不切换（librime 500ms 内才算 tap） |
 
@@ -111,7 +116,7 @@
 - 没有安装 ODR（open-dream-rsi）：按你的指示，本次只做轻量的「评测—快照—晋级」。
 - 没有重写 Weasel，也没有改 `weasel.custom.yaml`（外观保持原样）；没有启用额外模糊音（n/l、f/h、en/eng、an/ang 等）——每一条都会改变候选排序，未经过评测集不贸然开。以后要开可按 `METHOD.md` 走一遍。
 - 76 条是自建小样本，不是大规模输入法评测；其中模糊音只有 12 条、新词 13 条。分数用于同一套用例的前后对比与回归检查，不能外推成「任何场景 98.68%」。
-- 切换方案后旧朙月拼音的个人词频库 `luna_pinyin.userdb` 原样保留但没有迁移到 `rime_ice.userdb`；新方案的用户词频从零开始随你使用累积。需要迁移旧用户词时再单独处理。
+- 切换方案后旧朙月拼音的个人词频库 `luna_pinyin.userdb` 原样保留但没有迁移到 `rime_ice.userdb`；新方案从零开始已随使用累积 250 条/524 次（截至 2026-12-27 验收时）。词库管理见第十节 10.4；旧词频迁移/整合未做。
 - 没有改系统其它输入法、没有改注册表、没有重启 WeaselServer 或 DSH 宿主。
 
 ## 七、Rust 重构与 Rattle：我的判断
@@ -134,8 +139,9 @@
 - [`scripts/bench.py`](../scripts/bench.py) + [`bench/cases.json`](../bench/cases.json) + [`bench/results/*.json`](../bench/results/)：评测器、用例与各轮运行记录
 - [`scripts/install.ps1`](../scripts/install.ps1) / [`scripts/rollback.ps1`](../scripts/rollback.ps1)：一键安装（固定上游版本并校验 SHA-256、自动备份、部署与校验）与回滚
 - [`config/default.custom.yaml`](../config/default.custom.yaml)、[`config/rime_ice.schema.yaml`](../config/rime_ice.schema.yaml)、[`config/rime_ice.custom.yaml`](../config/rime_ice.custom.yaml)、[`config/lua/rime_mode.lua`](../config/lua/rime_mode.lua)：覆盖配置与 Lua 模式观测器
-- [`hint/RimeHint.cs`](../hint/RimeHint.cs)、[`hint/bin/RimeHint.exe`](../hint/bin/RimeHint.exe)、[`scripts/hint.ps1`](../scripts/hint.ps1)：操作提示条 / 中英徽标 / 设置 / API
-- [`scripts/gui_smoke.ps1`](../scripts/gui_smoke.ps1) + [`docs/screenshots/gui-01…10-*.png`](screenshots/) + [`docs/smoke-output.txt`](smoke-output.txt)：真实记事本冒烟脚本、截图与落盘文本（gui-08…10 为 12-27 增量）
+- [`hint/RimeHint.cs`](../hint/RimeHint.cs)、[`hint/bin/RimeHint.exe`](../hint/bin/RimeHint.exe)、[`scripts/hint.ps1`](../scripts/hint.ps1)：操作提示条 / 可选（默认关）中英浮标 / 设置 / API
+- [`scripts/userdict.ps1`](../scripts/userdict.ps1)：用户词典状态/导出/备份/合并导入/学习开关管理；[`scripts/shift_behavior_test.py`](../scripts/shift_behavior_test.py) + [`docs/commitcode-probe.json`](commitcode-probe.json)：最终 `commit_code` 的 8 条行为断言
+- [`scripts/gui_smoke.ps1`](../scripts/gui_smoke.ps1) + [`docs/screenshots/gui-01…14-*.png`](screenshots/) + [`docs/smoke-output.txt`](smoke-output.txt)：真实记事本冒烟脚本、截图与落盘文本（gui-08…10 为 12-27 二轮；gui-11…14 为第三轮最终 commit_code 实测）
 - [`docs/METHOD.md`](METHOD.md)：把「评测 — 快照 — 晋级」沉淀成可复用流程，本次即第一个真实可测场景（鱼的场景）
 - [`docs/REPORT.md`](REPORT.md)：本报告
 
@@ -150,7 +156,9 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 
 结果写入 `bench/results/<label>.json`，日志写入 `logs/<label>/`。也可以直接对当前生效的线上配置的只读副本复测：把上面的 `<DIR>` 换成该副本目录即可，`--schema rime_ice` 应得到 75/76（top1 98.68%、首屏 100%、MRR 0.9934；唯一非 top1 是 `zishi→知识` 排第 2，仍首屏可见）。
 
-## 九、2026-12-27 增量：搜狗式键位、操作提示条、中/英模式徽标与设置 API
+## 九、2026-12-27 第二轮增量（历史）：搜狗式键位、操作提示条、中/英模式徽标与设置 API
+
+> **历史说明**：本节记录的是当天较早的中间版本（`commit_text` + 默认显示浮标）。最终 `commit_code`、浮标默认关闭与用户词典管理见第十节；这里保留调试与权限限制等过程证据。
 
 ### 9.1 需求与改动
 
@@ -170,7 +178,7 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 1. **隔离副本探针（`cand7-lua`）**：无头 `rime.dll` 驱动输入 `nihao`→Shift→英文；`mode` 文件随 `ascii_mode` 在 zh/en 间切换；隔离副本写出的是副本自己的 `ime_mode.txt`，未触碰线上。
 2. **真实完整安装**：执行 `scripts/install.ps1 -SourceDir .tmp\research\rime-ice`。
    - 首次被校验失败拦下：`build\default.yaml 中 Shift_L: commit_text 未生效`（实际原因是校验正则未匹配嵌套 YAML，且上游 `default.yaml` 将 `Shift_R` 设为 `noop`）。修正 `default.custom.yaml`（加 `Shift_R: commit_text`）与 `install.ps1` 校验后重跑。
-   - 重跑成功：备份 `C:\Users\Admin\AppData\Roaming\Rime-Backups\rime-user-backup-20261227-004623.zip`；部署 `WeaselDeployer.exe /deploy` 退出码 0，用时 5.1 s；校验输出确认 `build` 产物、`rime_ice` 方案、`Shift_L/Shift_R: commit_text`、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 四条键位、`lua_processor@*rime_mode` 均在位；安装 RimeHint 到 `C:\Users\Admin\AppData\Local\RimeHint`，注册表 `HKCU\...\Run\RimeHint` = `"C:\Users\Admin\AppData\Local\RimeHint\RimeHint.exe"`，管道 `status` 返回 `state=expanded; mode=zh; mode_indicator=on; mode_source=rime`。
+   - 重跑成功：备份 `%APPDATA%\Rime-Backups\rime-user-backup-20261227-004623.zip`；部署 `WeaselDeployer.exe /deploy` 退出码 0，用时 5.1 s；校验输出确认 `build` 产物、`rime_ice` 方案、当时的 `Shift_L/Shift_R: commit_text`、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 四条键位、`lua_processor@*rime_mode` 均在位；安装 RimeHint 到 `%LOCALAPPDATA%\RimeHint`，注册表 `HKCU\...\Run\RimeHint` 指向该 exe，管道 `status` 返回 `state=expanded; mode=zh; mode_indicator=on; mode_source=rime`。
    - 线上 `default.custom.yaml / rime_ice.schema.yaml / rime_ice.custom.yaml / lua/rime_mode.lua` 与仓库文件哈希一致；`WeaselServer` 仍为 pid 23056（未重启）。
 3. **真实记事本 GUI**（安装版 RimeHint PID 32452）：
    - 中文组字 `ceshi`：蓝「中」徽标在候选窗右侧，下方操作提示条展开（`docs/screenshots/gui-08-hint-and-mode-zh.png`，实际截图在 `gui3-25-final-zh-panel.png`）。
@@ -190,3 +198,55 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 - 回滚 Rime：`rollback.ps1 -BackupZip "$env:APPDATA\Rime-Backups\rime-user-backup-20261227-004623.zip"`；新增词典/`rime_ice*` 不自动删除。RimeHint 独立卸载：`hint.ps1 -Action autostart-off`、`hint.ps1 -Action exit`，确认退出后删除 `%LOCALAPPDATA%\RimeHint`。
 - RimeHint 为 GPL-3.0 原创辅助工具，仅 Windows + .NET Framework 4.x；无代码签名；不注入键盘、不联网，只读 `ime_mode.txt` 并监听本机管道。中/英徽标只在启用 `rime_ice` 方案时更新（旧方案不加载观测器）。
 - 未在另一台干净机器上验收；多显示器混合 DPI、托盘右键菜单逐项点击与设置写自启的成功路径未系统验证。
+
+## 十、2026-12-27 收尾第三轮（最终状态）：Shift 原样上屏字母、浮标默认关闭、用户词典管理
+
+第二轮部署后你实际使用又提了三点：① `shita` 组字时按 Shift 你要的是输出 `shita` 然后全部输入英文，而不是输出第一个候选「是他」；② Windows 任务栏输入法图标本来就有中/英标注，不需要在输入栏旁/窗口角落再加中/英浮标；③ 输入习惯学习与词库配置功能是否已有。本轮据此收敛成最终状态。
+
+### 10.1 Shift：`commit_text` → `commit_code`
+
+- **根因**：第二轮把「切英文并保持」实现成 `commit_text`（先提交当前中文候选再切英文），功能测试全绿但语义与用户预期不符。librime `ascii_composer` 原生 `commit_code` 会把已敲编码原样提交再置 `ascii_mode=true`（源码 `ascii_composer.cc` 的 `CommitAndReset` 分支），正好对应「`shita` → `shita`」。
+- **最终配置** `config/default.custom.yaml`：`Shift_L: commit_code`、`Shift_R: commit_code`（两个都显式设置，避免上游 `default.yaml` 的 `Shift_R: noop` 覆盖）。在线 `%APPDATA%\Rime\default.custom.yaml` 与 `build/default.yaml` 已同步并通过部署校验。切回中文/空格选字/退格/Esc 等其它 Rime 行为不变；长按≥500ms 不切换仍是引擎规则。
+- **8 条隔离断言全部通过**（[`commitcode-probe.json`](commitcode-probe.json)，脚本 [`../scripts/shift_behavior_test.py`](../scripts/shift_behavior_test.py)）：
+  - `shita` / `nihao` / `nihaoshijie` / `nihaox{backspace}` 在左 Shift 后分别原样上屏 `shita` / `nihao` / `nihaoshijie` / `nihao`，随后英文直通、结束为英文；
+  - 右 Shift 在 `shita{shift_r}hello world` 上同样原样上屏 `shita`；空闲 Shift 切英/再 Shift 回中正常；回到中文输入 `shijie` 可出候选并提交「世界」。
+- **76 条候选回归**：同份 76 条用例在打包后的 live 隔离副本复跑 → 见 [`../bench/results/verify-commitcode-live.json`](../bench/results/verify-commitcode-live.json)：Top1 **75/76（98.68%）**、首屏 **76/76（100%）**、MRR **0.9934**、平均名次 1.01、平均击键 8.25；唯一非 top1 仍为 `zishi → 知识` 第 2（首屏内）。此次只改 `ascii_composer`，词库与模糊音未变。
+- **真实记事本验收**（安装版 RimeHint PID 28884；截图 [`gui-11-commitcode-zh-shita.png`](screenshots/gui-11-commitcode-zh-shita.png)、[`gui-12-commitcode-after-shift-shita.png`](screenshots/gui-12-commitcode-after-shift-shita.png)、[`gui-13-commitcode-english-direct.png`](screenshots/gui-13-commitcode-english-direct.png)、[`gui-14-commitcode-right-shift-zhongguo.png`](screenshots/gui-14-commitcode-right-shift-zhongguo.png)）：
+  1. 输入 `shita` → 候选「1.是他 2.是她 3.使他 4.是它 5.使它」，蓝「中」浮标在右侧，下方提示条展开。
+  2. 按左 Shift → 候选消失，正文新增 **`shita`**（不是「是他」），右下角变橙「英」浮标，提示条隐藏；接着实际键入 `hello world` → 正文落 `shitahello world`，仍为英文。
+  3. 再按 Shift 回中文，输入 `nihao` → 候选正常（「你好」…）；空格提交「你好」。
+  4. 输入 `zhongguo` → 按右 Shift → 正文原样新增 `zhongguo`，仍为英文；继续输入 ` done` 直出；最后再按 Shift 回中文（status `mode=zh; mode_source=rime`）。
+  5. 测试文件（记事本保存并回读；副本见 [`smoke-commitcode-output.txt`](smoke-commitcode-output.txt)）最终 3 行为：`是hello world你好拟好` / `测试` / `shitahello world你好zhongguo done`（前两行为更早轮次留下的内容；第三行是本轮 commit_code 实测新增），末行与截图及按键日志三者一致。
+- **说明**：这组截图拍摄时（commit_code 验收阶段）可选浮标仍处于开启状态（`mode_indicator.txt=on`）；按后来的反馈改为默认关闭后，**没有另拍到无浮标的最新 UI 截图**，最新状态以下节的管道/状态文件回读为准。此期间自动化截图脚本有一轮因记事本被其它窗口遮挡而未取得可用画面，未计作证据。
+
+### 10.2 中/英浮标默认关闭
+
+- **反馈**：Windows 任务栏/托盘输入法图标本身会显示中/英文，不需要额外浮标。
+- **改动** [`../hint/RimeHint.cs`](../hint/RimeHint.cs)：`LoadModeIndicator()` 默认值从 `true` 改为 `false`——`mode_indicator.txt` 缺失或内容不是 `on/1/true` 时不显示 `ModeBadgeForm`；设置对话框相应选项默认不勾选，文案注明任务栏已有中/英标注。操作提示条仍在；仍可用 `hint.ps1 -Action mode-on` 或设置勾选重新打开。
+- **验证**：重编译 exe（26,624 字节，`hint/bin/RimeHint.exe` 已入库），用临时空目录加 `-SkipHintRun` 验证无 `mode_indicator.txt` 时 `status` 为 `mode_indicator=off`；最终完整重装后 live `hint.ps1 -Action status` 返回 `state=expanded; mode=zh; mode_indicator=off; mode_source=rime`，`%LOCALAPPDATA%\RimeHint\mode_indicator.txt` 为 `off`，安装版进程 PID 52056 运行；`WeaselServer` 仍为 pid 23056（全程未重启）。
+- 历史截图 [`gui-08`](screenshots/gui-08-hint-and-mode-zh.png)/[`gui-09`](screenshots/gui-09-mode-en.png) 与 [`gui-10`](screenshots/gui-10-settings.png)（旧文案，浮标仍开启的上一版）保留作为可选功能与设置窗体的视觉记录；当前默认关闭，只有手动 `mode-on` 或勾选后才显示浮标。
+
+### 10.3 最终完整重装
+
+- 最终 `install.ps1` 校验更新为 `Shift_L/Shift_R: commit_code`，并验证 `translator/enable_user_dict` 保留逻辑。
+- 重装日志：备份 `%APPDATA%\Rime-Backups\rime-user-backup-20261227-005952.zip`；`WeaselDeployer.exe /deploy` 退出码 0，用时 1.1 s；校验通过（4 条模糊音、左右 `commit_code`、四条候选键位、`lua_processor@*rime_mode`、`rime_ice.custom.yaml` 与 `lua\rime_mode.lua` 在位）；RimeHint 安装到 `%LOCALAPPDATA%\RimeHint`，保留 `mode_indicator.txt=off`，HKCU Run 指向该 exe，管道就绪。
+
+### 10.4 用户词典与输入习惯（已可用）
+
+- **自动学习本来就在生效**：`rime_ice.custom.yaml` 最终显式 `translator/enable_user_dict: true`（`install.ps1` 重装保留现有开关）。`%APPDATA%\Rime\rime_ice.userdb` 在 2026-12-27 00:58 左右实测已有 **250 条、累计提交 524 次**；最高频：的 43、我 31、是 14、你 12、和 10、输入法 8、吗 7、可以 7、输入 6、呢 5。`melt_eng` 与拆字反查不写用户词典；旧 `luna_pinyin.userdb` 保留但不迁移/不合并。
+- **新增 [`../scripts/userdict.ps1`](../scripts/userdict.ps1)**（包装 `WeaselDeployer.exe /dict`）：
+  - `-Action status`：打印学习开关、各 `*.userdb` 大小/文件数/最近写入、sync 快照条目与累计次数、安装器配置备份列表（注：安装器 zip 不含 userdb/sync）。`list` 列出词典；`export` 导出 TSV `词<TAB>拼音<TAB>次数` 到 `%APPDATA%\Rime-Backups\userdict\rime_ice-<时间戳>.tsv`（可 `-File` 指定）；`backup` 生成 `.userdb.txt` 文本快照并另存副本到同目录。
+  - `import -File <tsv>` / `restore -File <快照>`：**合并**语义（只增/取较大次数与权重；负数次数用于标记删除；不清空现有词典）。**不是整库覆盖回滚**；整库回滚只能靠事先在停止写入时手工复制整个 `rime_ice.userdb` 目录。安装器备份 zip 与 `rollback.ps1` 也不回滚用户词典。
+  - `learning-off` / `learning-on`：备份原 `rime_ice.custom.yaml` 到 `…\userdict\config-backups\`，改 `translator/enable_user_dict: false/true`，调用 `/deploy`（或 `-SkipDeploy` 演练）并回读 `build/rime_ice.schema.yaml` 与线上 custom 校验；`rime_ice.userdb` 保留。
+- **实测**（`WeaselServer` pid 23056 未重启）：
+  - `export` 生成 `rime_ice-20261227-005813.tsv`（250 条、524 次）；`backup` 生成 `rime_ice-snapshot-20261227-005815.userdb.txt`（`%APPDATA%\Rime-Backups\userdict\`，用户数据不入库）。
+  - 把同份 250 条导出 `import` 回 `rime_ice` 成功；随后再导出为 **251 条/527 次**——多出的是期间真实新选字（非重复膨胀），验证合并语义。
+  - `learning-off`：`/deploy` 后 custom 与 build 均为 `translator/enable_user_dict: false`；`learning-on` 后恢复 `true` 并部署回读；全程 userdb 保留。最终 live 重装回读为 `true`。
+  - 临时目录验证：原 `rime_ice.custom.yaml` 设为 `false`，`install.ps1 -SourceDir … -SkipDeploy` 覆盖后仍保留 `false`（再也不会被仓库默认 `true` 冲掉）。
+- **边界**：自动学习记的是选词频次/自造词，不等于搜狗整句语法模型或云联想；第三方的搜狗 `.scel/.bin` 词库不能直接导入，需先转成 `词<TAB>拼音<TAB>次数` TSV，本仓库未附转换器。因未做整库回滚，`import` 时负数标记或原始库被改需自己预先备份 `rime_ice.userdb`。
+
+### 10.5 本轮遗留边界
+
+- 未验证“把旧 `luna_pinyin.userdb` 迁移/并入 `rime_ice.userdb`”的可行流程；只确认旧库保留在新库之外。
+- 未在新的干净用户目录/第二台机器上完整安装验收；`-PlanOnly` 与临时 `-SkipDeploy` 测试已做。
+- 浮标默认关闭后的最新 UI 未重拍新截图（由源码/安装版状态回读与设置默认值验证）；其余托盘菜单、编辑器通用性、多显示器混合 DPI 限制同第九节。

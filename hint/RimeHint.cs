@@ -483,7 +483,7 @@ namespace RimeHint
             else rbExpanded.Checked = true;
 
             cbMode = new CheckBox();
-            cbMode.Text = "显示中 / 英输入模式指示（在活动窗口右下角或候选窗右侧）";
+            cbMode.Text = "显示中 / 英输入模式指示（可选，默认关闭；任务栏图标已有中/英）";
             cbMode.SetBounds(28, 222, 640, 34);
             cbMode.Checked = modeIndicator;
             Controls.Add(cbMode);
@@ -713,11 +713,12 @@ namespace RimeHint
                 if (File.Exists(ModeFile))
                 {
                     string s = File.ReadAllText(ModeFile).Trim().ToLowerInvariant();
-                    if (s == "off" || s == "0" || s == "false") return false;
+                    if (s == "on" || s == "1" || s == "true") return true;
                 }
             }
             catch { }
-            return true;
+            // 任务栏/语言栏本身会显示中/英；浮动徽标改为可选，默认不显示。
+            return false;
         }
 
         private static void SaveModeIndicator(bool on)

@@ -1,4 +1,7 @@
 patch:
+  # 输入习惯学习：选字词频/自造词记录在 rime_ice.userdb（默认开启）
+  # 可用 scripts/userdict.ps1 -Action learning-off/on 切换；重新安装时会保留该开关
+  translator/enable_user_dict: true
   # 搜狗式候选操作：Tab 逐项下移高亮，Shift+Tab 上移；空格确认当前高亮项
   menu/page_size: 5
   key_binder/bindings/+:

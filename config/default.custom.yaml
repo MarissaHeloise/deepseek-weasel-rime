@@ -1,4 +1,4 @@
-# 2026-12-26 DEEPSEEK 修改：雾凇拼音（含 4 条核心模糊音）+ 左 Shift 与右 Shift 对齐，组字中提交已有中文并常驻英文
+# 2026-12-27 DEEPSEEK 修改：雾凇拼音（含 4 条核心模糊音）+ 左右 Shift 一致：组字中按 Shift 原样上屏已输入的字母，切到英文并保持
 patch:
   schema_list:
     - schema: rime_ice
@@ -8,6 +8,6 @@ patch:
     - schema: cangjie5
     - schema: stroke
     - schema: terra_pinyin
-  # 左右 Shift 行为一致：组字中先提交已有中文，再切到英文并保持
-  ascii_composer/switch_key/Shift_L: commit_text
-  ascii_composer/switch_key/Shift_R: commit_text
+  # 左右 Shift 行为一致：组字中按 Shift 原样输出已输入的字母（如 shi ta → shita，不选中文候选），切到英文并保持
+  ascii_composer/switch_key/Shift_L: commit_code
+  ascii_composer/switch_key/Shift_R: commit_code

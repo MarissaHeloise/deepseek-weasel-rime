@@ -73,9 +73,11 @@
 - 旧 `luna_pinyin.userdb` 个人词频未迁移到 `rime_ice.userdb`。
 - 分数是「首候选命中」，不等于主观顺手；最终以你连续使用几天后的体感为准，若觉得某类候选变差，用同一套用例加一条回归样例再调。
 
-## 9. 第二轮升级：把主观体验抱怨转成可测行为（2026-12-27）
+## 9. 第二轮升级：把主观体验抱怨转成可测行为（2026-12-27，历史过程）
 
 第一轮用 76 条候选集解决了「选词准不准」，但第二轮你提出的三点都不在 top1 分数里：候选键位不熟、按 Shift 后不知道现在是中文还是英文（只能再按一次试）、找不到控制操作提示的入口。这轮把方法从「候选命中率」扩展到**可观察的交互状态**。
+
+> **历史说明**：本轮落地的 `commit_text`（组字按 Shift 先提交中文）与默认显示中/英浮标，随后被用户反馈修订为 `commit_code`（原样上屏字母）与浮标默认关闭；§9 保留当时的过程与证据，最新状态与新增的用户词典测试见 §10。
 
 ### 9.1 需求 → 判据（每条抱怨先写成可检验的断言）
 
@@ -109,3 +111,50 @@
 - 提示条/徽标仅在单屏 150% DPI、Notepad 中实测；多屏混合 DPI、其它应用（含全屏/管理员窗口）未系统验证。
 - 托盘右键菜单逐项鼠标点击、设置窗口中「开机自启」写入失败气泡只做了代码级/部分验证。
 - 徽标和提示条是新增辅助程序，不是 Weasel 内置设置面板；若以后要并入小狼毫官方设置，需要给 Weasel 提交上游改动并重编译，本轮刻意没有动 C++ 源码。
+
+## 10. 第三轮回馈修订：先按用户语义校正判据，再晋级（2026-12-27 稍晚）
+
+§9 的闸门全绿，但你实际一用就指出两个问题：① 组字 `shita` 时按 Shift 上屏了中文「是他」，而你要的是**原样输出 `shita`、随后全部按英文直出**；② Windows 任务栏输入法图标本来就有中/英标示，不需要额外的浮动徽标；另外问词库/输入习惯学习是否已配好。这轮补上了「验收判据错了，补测试也测不出来」这一课。
+
+### 10.1 反馈 → 改动 → 新判据
+
+| 反馈 | 根因/取舍 | 改动 | 新判据 |
+|---|---|---|---|
+| 按 Shift 后要输出字母 `shita`，不是第一个候选「是他」 | 上一轮把「切英文」误当成「先上屏当前中文」，选了 `commit_text`；librime 的 `ascii_composer` 本身提供 `commit_code`：提交已打编码并保留英文态 | `default.custom.yaml`：`Shift_L`、`Shift_R` 都改为 `commit_code` | 组字 `shita`/`nihao`/`zhongguo`/`nihaoshijie` 按左右 Shift 均原样上屏已敲字母、不选中文；英文保持；再按 Shift 能回到中文正常组字；退格修正后同样原样上屏 |
+| 任务栏已有中/英标记，不需要输入栏旁的额外中/英浮标 | 额外浮标是冗余信息；选项仍有存在价值（放大提示），但**默认应关闭** | `RimeHint.cs` 默认 `modeIndicators=false`（缺省或 off 均不显示）；设置标签标明任务栏已有；live `mode_indicator.txt=off`，可用 `mode-on`/设置重新开启 | 安装后 `hint.ps1 status` 返回 `mode_indicator=off`；干净目录首次启动（无 `mode_indicator.txt`）也不显示浮标；`mode-on → mode-off` 往返可切换 |
+| 输入习惯学习与词库配置有没有？ | 引擎默认学习仍在（新库已有数据），但缺管理入口；官方 `/dict` 的导出/备份/导入是合并非回滚 | 新增 `scripts/userdict.ps1` 封装 status/export/backup/import/restore/learning-on/off，并让 `install.ps1` 重装时保留学习开关 | 实证 live userdb 累积；导出 TSV、快照备份往返；故意 `learning-off` → deploy → build `false`，再 `learning-on` → `true`；临时目录安装保留 `false`；文档区分导出/合并/整库回滚 |
+
+### 10.2 新行为断言（8/8）与 76 条回归
+
+新增 [`../scripts/shift_behavior_test.py`](../scripts/shift_behavior_test.py)，与候选命中率分开记分；它只驱动隔离副本里的 `rime.dll`（排除线上 `*.userdb`/`sync`），每条用 `RimeClearComposition` + 复位 ascii 状态隔离：
+
+1. `shita{shift}hello{space}world` → commit `shita`，直通 `hello world`，结束英文；
+2. `nihao{shift}hello{space}world` → `nihao`；
+3. `shita{shift_r}hello{space}world` → `shita`（右 Shift 等效）；
+4. `{shift}hello{space}world`（空闲切英）→ `hello world`，结束英文；
+5. `{shift}hello{shift}nihao{space}`（切回中文）→ 直通 `hello`，提交「你好」，结束中文；
+6. `nihao{shift}hello{shift}shijie{space}` → `nihao` 上屏，英文 `hello`，回到中文后正常出候选提交「世界」；
+7. 长拼音 `nihaoshijie{shift}hello` → `nihaoshijie`；
+8. 退格修正 `nihaox{backspace}{shift}hello` → `nihao`。
+
+全部通过后才写报告并部署（结果 [`commitcode-probe.json`](commitcode-probe.json)）。改 Shift 不改词库/模糊音，但仍在同份打包后 live 副本复跑 76 条：[`../bench/results/verify-commitcode-live.json`](../bench/results/verify-commitcode-live.json) 为 top1 75/76（98.68%）、首屏 76/76（100%）、MRR 0.9934，与上一轮持平；唯一非 top1 仍是 `zishi` 排第 2。
+
+真实记事本验收（截图 [`gui-11`](screenshots/gui-11-commitcode-zh-shita.png) / [`gui-12`](screenshots/gui-12-commitcode-after-shift-shita.png) / [`gui-13`](screenshots/gui-13-commitcode-english-direct.png) / [`gui-14`](screenshots/gui-14-commitcode-right-shift-zhongguo.png)）：`shita` 候选 1 是他 → 左 Shift 后正文落 `shita`、右下角已是橙「英」→ 直出 `hello world`；再按 Shift 切中文，`nihao` 候选提交「你好」；`zhongguo` 组字中按右 Shift → 原样落 `zhongguo` 且为英文；继续 `done` 直出。测试时可选浮标仍开启；随后安装最终版保留 `mode_indicator.txt=off`。这组是 commit_code 代码与安装版实测的截图，不是浮动徽标默认关闭后的最新 UI 截图。
+
+### 10.3 用户词典/学习开关测试
+
+用官方 `WeaselDeployer.exe /dict` 在 live 上实测（`WeaselServer` pid 23056 全程未重启）：
+
+- `status`：`rime_ice.userdb` 已累积 **250 条、累计提交 524 次**（前 10 高频：的43、我31、是14、你12、和10、输入法8、吗7、可以7、输入6、呢5），说明自动学习本来就在工作；旧 `luna_pinyin.userdb` 仍在但不共享。
+- `export` → `%APPDATA%\Rime-Backups\userdict\rime_ice-20261227-005813.tsv`（2026-12-27 本地实测，TSV）；`backup` → `rime_ice-snapshot-20261227-005815.userdb.txt`（另存副本到同目录；sync 快照）；两者都属用户数据，**不入库**。
+- 把同一份 250 条导出 `import` 回 `rime_ice`（合并）后重新导出为 **251 条/527 次**；多出的是测试期间真实新选字，非重复膨胀（验证了 import 的 max/增量语义）。
+- `learning-off`：先备份 `rime_ice.custom.yaml`，改 `translator/enable_user_dict: false`，deploy 后 build 也回读为 `false`；`learning-on` 恢复 `true` 并部署回读。全程保留 `rime_ice.userdb`。
+- `install.ps1` 临时目录测试：原 custom 里为 `false`，复制新 overlay 后仍保留 `false`，没有被覆盖成 true；最终线上重新部署前备份 `rime-user-backup-20261227-005952.zip`，重装后线上恢复为 `true` 且 `mode_indicator=off`。
+- 限制：`import` / `restore` 都是合并（只增/取较大），**不是整库覆盖回滚**；没有自动整库回滚，需事先在停止写入后人工复制整个 `rime_ice.userdb` 目录。搜狗 `.scel` 不能直接导入，需转 TSV。
+
+### 10.4 这一轮的方法论补充
+
+- **判据必须与用户真实语义一致**：上一轮把「按 Shift 后保持英文」实现成「提交中文再切英」，功能自报全绿但语义错了；收到反馈后把具体输入/输出例子（`shita`→`shita`）写进断言，才可作为晋级门。
+- **默认值也是行为**：`mode_indicator.txt` 只是 live 状态；新安装目录没有该文件时必须验证默认值。改完源码要重编译、安装后用管道/文件回读，而不是只看设置里取消勾选。
+- **测试状态与真实使用分开**：UI 自动化只能作为冒烟，不能替代隔离断言；受控自动化会话里曾出现窗口遮挡/前台变化（截图抓到别的窗口），该次数值未计为证据，报告中只引用有窗名、前台、状态回读或保存文件互证的记录；不把巧合当验证。
+- **管理工具先分清语义**：`export/import` 是文本合并，`restore` 也是合并；安装器备份排除被锁的 userdb。文档必须明确「怎么备份」「怎么合并」「怎么真正回滚」，避免用户把 restore 当回滚。
