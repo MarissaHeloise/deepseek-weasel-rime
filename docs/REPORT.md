@@ -1,6 +1,6 @@
 # 小狼毫（Weasel）输入体验升级报告
 
-日期：2026-12-26 初版，2026-12-27 多次增订（Asia/Shanghai；最终状态见第十一节，第十节为上一版历史记录）
+日期：2026-12-26 初版，2026-12-27 多次增订（Asia/Shanghai；最终状态见第十二节，第十一至十节为历史记录）
 对象：`%APPDATA%\Rime`（Windows 11，Weasel 0.18.0，librime 1.18.0，pid 23056 未重启）  
 方法：评测 → 快照 → 晋级（ODR 已按你的决定不做）
 
@@ -16,7 +16,7 @@
 
 76 条自建评测集上，首候选命中率 **81.58% → 98.68%**，首屏命中率 **81.58% → 100%**，平均 MRR **0.8158 → 0.9934**。真实记事本里也完成了 GUI 冒烟（截图与保存文本见下）。
 
-**另两项最终状态**：**中/英浮动徽标已按使用反馈彻底删除**，右下角空闲预览和托盘气泡也一并删除；操作提示条只在真实组字、候选窗（`WeaselPanel`）可见时出现，其余时候不显示任何 RimeHint 窗口/图标（任务栏输入法图标本身已有中/英标注）。个人词频自动学习原本就在工作（`rime_ice.userdb` 实测 250 条、累计提交 524 次），新增 `scripts/userdict.ps1` 来查看、导出、备份、合并导入与开关学习。
+**另两项最终状态**：**中/英浮动徽标已按使用反馈彻底删除**，右下角空闲预览和托盘气泡也一并删除；按 2026-12-27 最后一轮反馈，`weasel.custom.yaml` 的 `show_notifications: false` 也关掉了小狼毫**原生**的中/英切换通知图标，操作提示条只在真正的候选列表（宽 ≥180、高 ≥70 的可见 `WeaselPanel`）出现时显示，其余时候不显示任何 RimeHint 窗口/状态图标/提示（任务栏输入法图标本身已有中/英标注）。个人词频自动学习原本就在工作（`rime_ice.userdb` 实测 250 条、累计提交 524 次），新增 `scripts/userdict.ps1` 来查看、导出、备份、合并导入与开关学习。
 
 ## 二、改了什么
 
@@ -253,7 +253,7 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 - 未在新的干净用户目录/第二台机器上完整安装验收；`-PlanOnly` 与临时 `-SkipDeploy` 测试已做。
 - 浮标默认关闭后的最新 UI 当时未重拍新截图；第十一节已补充彻底删除浮标后的真实记事本验收截图与日志。其余托盘菜单、编辑器通用性、多显示器混合 DPI 限制同第九节。
 
-## 十一、2026-12-27 第四轮（最终状态）：彻底删除中/英浮标、空闲预览与气泡；只在真实输入时显示提示条
+## 十一、2026-12-27 第四轮（历史过程）：彻底删除中/英浮标、空闲预览与气泡；只在真实输入时显示提示条
 
 ### 11.1 反馈与根因
 
@@ -298,3 +298,48 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 - 只在 Windows 11 + Weasel 0.18.0、单显示器 150% DPI、记事本实测；Electron/Chromium 宿主（如 DSH 输入框）曾在开发中观察到候选窗出现时短暂显示提示且停止输入后自动隐藏，但未作新的逐应用截图矩阵。极端自绘输入框既无 `hwndCaret/hwndFocus` 又不在类白名单时，提示条可能不显示（不影响打字）；不会反向导致空闲误显示。
 - 托盘右键菜单逐项鼠标点击、设置窗口内「开机自动启动」写入失败 MessageBox 的视觉路径未逐项验收；开机自启写入由 `install.ps1`/`hint.ps1 -Action autostart-on/off/status` 负责并已回读 Run 值。
 - Rime 侧回滚用 `scripts/rollback.ps1 -BackupZip "$env:APPDATA\Rime-Backups\rime-user-backup-20261227-011830.zip"`；RimeHint 侧用 `hint.ps1 -Action autostart-off`、`-Action exit` 后删除 `%LOCALAPPDATA%\RimeHint`。旧版 `mode_indicator.txt` 已被删除，重装不会恢复浮标。
+
+## 十二、2026-12-27 第五轮（最终状态）：关闭小狼毫原生「中/英」状态通知，提示条只挂真正候选窗
+
+### 12.1 用户反馈与根因
+
+- **用户反馈**：用户贴图并说「在这种时候也不要有」：截图正文正在输入（例如 `是s`），候选词列表并未出现，但旁边仍有一个白色方块「中」状态图标，下方还跟着 RimeHint 操作提示条。用户要求这种状态也不要出现任何图标或提示。
+- **根因一（原生通知）**：这个白底「中」不是 RimeHint 已删除的蓝/橙模式徽标，而是小狼毫原生 `show_notifications` 机制在切换中/英时显示的状态通知。本地检出的 Weasel 0.18.0 源码中：`RimeWithWeasel/RimeWithWeasel.cpp` 的 `_UpdateShowNotifications` 读取 `show_notifications`；`WeaselUI/StandardLayout.cpp` 的 `ShouldDisplayStatusIcon()` 在 `((status.ascii_mode && !inline_preedit) || !composing || !aux.empty())` 时为真，`StandardLayout` 会把窗口设成只放一个状态图标的尺寸（`STATUS_ICON_SIZE = GetSystemMetrics(SM_CXICON)`，150% DPI 下约 43–64px 见方）。
+- **根因二（RimeHint 误挂）**：上一轮 RimeHint 的闸门只判断 `WeaselPanel` 是否可见 + 有可编辑焦点。小狼毫这种 icon-only 状态通知也使用同一个 `WeaselPanel` 窗口类，于是 RimeHint 把它误当候选窗，在它旁边挂了操作提示条。需要同时关闭原生通知，并在 RimeHint 里明确排除 icon-only 小窗，而不是依赖默认隐藏某个提示。
+
+### 12.2 改动
+
+- 新增 [`../config/weasel.custom.yaml`](../config/weasel.custom.yaml)（随 lib 一起在通用部署中生效）：
+
+  ```yaml
+  patch:
+    # 关闭小狼毫自带的中/英切换状态图标与通知（任务栏图标已有中/英）
+    show_notifications: false
+  ```
+
+  部署后回读 `%APPDATA%\Rime\build\weasel.yaml`：第 487 行左右 `show_notifications: false`；同文件 `show_notifications_time: 1200` 保留但不再触发通知。
+- [`../hint/RimeHint.cs`](../hint/RimeHint.cs) 的 `TickNow()`：显示条件增加真正候选窗的尺寸门槛 `pr.Width >= 180 && pr.Height >= 70`；icon-only 状态通知窗只有 43–64px 见方，被排除。条件仍保留 `!settingsOpen && state != HintForm.StateHidden && IsEditableForeground()`。最终 exe **25,600 字节**，SHA-256 `6576b9d789dab65873b0f37250a83c1eaacf22a2f4b3ea1fa7484d65d7ac8710`。
+- [`../scripts/install.ps1`](../scripts/install.ps1)：覆盖文件清单增至 4 个 YAML 配置（多 `weasel.custom.yaml`）；`Test-WeaselDeployment` 增加 `build/weasel.yaml` 中 `^\s*show_notifications:\s*false\b` 的校验；脚本另新增 `rime_ice.custom.yaml` 学习开关保留（上一轮已有），不改 `*.userdb` / `sync`。脚本保持 UTF-8 BOM + CRLF，AST 解析 0 错。
+- 仓库文件仅这 3 个源码改动；未改任何 C++/librime、不重启 `WeaselServer`（部署由官方 `WeaselDeployer /deploy` 完成其正常重载）。
+
+### 12.3 实机验证（无干扰的干净一轮）
+
+**测试方式**：用内置 Python + DPI-aware Win32 API，AttachThreadInput 将记事本（hwnd 18222516）设为前台；测试过程中不启动 PowerShell `hint.ps1 status`（它可能抢前台），直到恢复原前台并结束输入后再查一次状态。每次用 `EnumWindows` 查 RimeHint 进程（PID 44964）与 `WeaselPanel` 的可见顶层窗口及矩形。
+
+| 步骤 | 中文/英文引擎模式 | 可见的 RimeHint 窗口 | 可见的 WeaselPanel | 说明 |
+|---|---|---|---|---|
+| 启动空闲 | zh | `[]` | `[]` | 无任何提示/图标 |
+| 键入 `nihao` 组字 | zh | 1 个：`WindowsForms10...` pid 44964 `(63, 699, 826, 733)` 763×34 操作提示条 | `WeaselPanel` pid 35408 `(63, 374, 319, 693)` 256×319 | 真正候选窗 + 下方提示条，无徽标/无原生「中」icon-only 窗 |
+| 按 Shift 后 0.35 s | en | `[]` | `[]` | 原样上屏 `nihao`，无任何浮层 |
+| 按 Shift 后 1.55 s | en | `[]` | `[]` | 英文空闲仍零浮层 |
+| 空闲再按 Shift 回中文，20 ms 采样连续 1.8 s | zh | `[]` | `[]`（记录：`WeaselPanel visible during idle en->zh shift (1.8s): []`） | 原生 `show_notifications: false` 生效：再也不会弹出白色方块「中」/「英」图标；RimeHint 也不会借机挂提示条 |
+| 结束恢复前台后 | zh | `[]` | （不再采） | `hint.ps1 -Action status` → `state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed` |
+
+原始测试输出摘要保存于 [`no-native-notify-gui7.log`](no-native-notify-gui7.log)。之前一轮在测试中误调用 PowerShell `status` 抢走了记事本焦点，导致枚举到一个 256×321 的无关面板，那一轮丢弃、不计入验收；上表是修正测试脚本后的干净重跑。
+
+### 12.4 边界、部署与回滚
+
+- **边界**：只实测 Windows 11 + Weasel 0.18.0 + 150% 单屏 + 记事本；其他应用/多屏未做逐应用矩阵。提示条依赖真正 `WeaselPanel` 矩形 ≥180×70；极大字号/异常 DPI 若把真正候选窗缩到小于该阈值，提示条不会出现（不影响候选与打字），也不会反过来在空闲时出现。`weasel.custom.yaml` 只设 `show_notifications: false`，不改变候选窗外观（配色/字体）；如用户原先有其它 `weasel.custom.yaml` 补丁，安装备份保留原文件，需自行对照合并。
+- **部署（2026-12-27 01:28 本地实际执行）**：`scripts/install.ps1 -SourceDir <固定的 rime-ice 1b6b7d8f 目录>` 退出码 0，日志 [`install-no-native-notify.log`](install-no-native-notify.log)（本机用户名/绝对路径已脱敏）。先生成备份 `%APPDATA%\Rime-Backups\rime-user-backup-20261227-012820.zip`；保留了 `translator/enable_user_dict: true`；覆盖 `default.custom.yaml`、`rime_ice.schema.yaml`、`rime_ice.custom.yaml`、`weasel.custom.yaml` 与 `lua/rime_mode.lua`；`WeaselDeployer.exe /deploy` 退出码 0、2.1 s；校验 build 编译产物、`rime_ice` 方案、`Shift_L/Shift_R: commit_code`、4 条模糊音、四条候选键位、`lua_processor@*rime_mode`、`show_notifications: false` 全部通过。安装日志显示启动新 RimeHint 后 `state=hidden; mode=zh; mode_source=rime; hint_visible=off; badge=removed`（沿用之前保留的 `state.txt=hidden`，并非由本次反馈新设的默认值；因此目前连组字提示条也不弹出，想启用候选下方提示可执行 `hint.ps1 -Action show`）。
+- **部署后只读核对**：`%APPDATA%\Rime\weasel.custom.yaml` 与仓库 `config/weasel.custom.yaml` SHA-256 同为 `cf326c0bdeffd6b6bf80d2cb2985942fdab26e9b8c839b35e90c9d381433bcdf`，`build/weasel.yaml` 第 487 行为 `show_notifications: false`；`%LOCALAPPDATA%\RimeHint\RimeHint.exe` 与仓库 `hint/bin/RimeHint.exe` SHA-256 同为 `6576b9d789dab65873b0f37250a83c1eaacf22a2f4b3ea1fa7484d65d7ac8710`；安装版进程 PID 51032（2026-12-27 01:28:34 启动），`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\RimeHint` 为 `"%LOCALAPPDATA%\RimeHint\RimeHint.exe"`，目录内只有 exe 与 `state.txt=hidden`，不再生成 `mode_indicator.txt`；`WeaselServer` 仍 PID 23056 未重启。
+- **回滚**：Rime 侧可从本次安装备份中恢复原 `weasel.custom.yaml` 再部署，或解压整个备份（`rollback.ps1`）；RimeHint 侧用 `hint.ps1 -Action autostart-off`、`-Action exit` 后删除 `%LOCALAPPDATA%\RimeHint`。用户词典（`rime_ice.userdb`、`sync`）不在安装备份内，回滚脚本也不动它们。

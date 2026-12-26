@@ -1,0 +1,3 @@
+patch:
+  # 关闭小狼毫自带的中/英切换状态图标与通知（任务栏图标已有中/英）
+  show_notifications: false

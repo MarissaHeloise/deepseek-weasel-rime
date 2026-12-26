@@ -8,7 +8,7 @@
 
 一句话：**在小狼毫 0.18.0 上，用雾凇拼音替换朙月拼音，开启 4 条核心模糊音；左右 Shift 改成「组字中按一下，把已敲的字母原样上屏（`shita` → `shita`，不选中文候选）并切到英文保持」；再加上搜狗式候选键位、可收起/隐藏/API 控制的按键提示条，以及默认开启的用户词频学习与可导出的个人词库。** 在 76 条自建输入评测里，首候选命中从 **81.58% → 98.68%**，首屏命中从 **81.58% → 100%**。
 
-### 2026-12-27 最新：Shift 原样上屏已敲字母、彻底无浮动徽标/空闲浮层、用户词典管理
+### 2026-12-27 最新：Shift 原样上屏已敲字母、彻底无浮动徽标/状态通知/空闲浮层、用户词典管理
 
 | 中文组字 `shita`：候选第一是「是他」；仅候选窗下方的操作提示条 | 按 Shift：正文原样落 `shita` 并切英文；提示条与任何浮层都不显示 | 保存并空闲：无中/英图标、无提示、不遮挡文字 |
 |---|---|---|
@@ -17,7 +17,8 @@
 **最新行为（按 2026-12-27 的实际使用反馈收敛）**：
 
 - **没有任何中 / 英浮动徽标**：任务栏输入法图标本身已标中/英，所以 RimeHint 已把上一版的可选模式徽标连同设置项、`mode-on/off` API 一起彻底删除，不是仅默认关闭。旧截图 `gui-08`/`gui-09`/`gui-10` 和 `gui-11…14` 里的蓝「中」/橙「英」小徽标只是历史记录，**不再出现在当前版本**。
-- **无输入时零浮层**：删除了右下角“预览 2.5 秒”和托盘气泡；操作提示条只在 **编辑器里有焦点且小狼毫候选窗（真实正在组字）可见** 时贴到候选窗下方。按空格/选词/按 Shift 上屏或取消组字后立即隐藏；读文章、看网页、空闲桌面不会看到 RimeHint 的任何图标、气泡或提示。只读的 Lua 状态文件不再驱动任何 UI。
+- **小狼毫自带的“中/英”切换通知也关闭了**：`config/weasel.custom.yaml` 写入 `show_notifications: false`，并在部署后核对 `build/weasel.yaml`。以前没有输入框时按 Shift 仍会弹出一个白色方块「中」/「英」图标；现在空闲切中/英不再出现任何状态图标。注意这是对 `weasel.custom.yaml` 的显式补丁（原文件会进入安装备份），不会再原样保留。
+- **无输入时零浮层**：删除了右下角“预览 2.5 秒”和托盘气泡；操作提示条只在 **编辑器里有焦点且真正的候选窗（宽 ≥180、高 ≥70 的可见 `WeaselPanel`）出现** 时贴到候选窗下方。小狼毫原生只显示状态图标时也是 `WeaselPanel`，但只有 43–64px 见方；RimeHint 现在明确排除这种 icon-only 小窗，绝不再把提示条挂到它旁边。按空格/选词/按 Shift 上屏或取消组字后立即隐藏；读文章、看网页、空闲桌面不会看到 RimeHint 的任何图标、气泡或提示。只读的 Lua 状态文件不再驱动任何 UI。
 - **右键托盘图标**仍可打开设置、展开/收起/隐藏提示、切换开机自启或退出；它是“需要配置/重新打开”时的入口，不会自行弹窗或显示预览。
 - **用户习惯学习与词库配置**：`rime_ice` 自动学习选字词频/自造词（`rime_ice.userdb`）；[`scripts/userdict.ps1`](scripts/userdict.ps1) 提供状态、导出、备份、合并导入、开关学习和整库快照（见[用户词典与输入习惯](#用户词典与输入习惯)）。
 - 右 Shift 与左 Shift 相同：组字 `shita` 或 `zhongguo` 时按任意 Shift → 原样上屏已敲字母并切英文，继续打 `hello world` 直出。
@@ -76,7 +77,7 @@
 
 [`hint/RimeHint.cs`](hint/RimeHint.cs) 是一个无第三方依赖的 C# WinForms 小程序（.NET Framework 4.x 自带编译器即可编译），已编译为 [`hint/bin/RimeHint.exe`](hint/bin/RimeHint.exe)：
 
-- **显示闸门（唯一）**：仅当小狼毫候选窗 `WeaselPanel` 可见 **并且** 存在可编辑输入焦点时显示。RimeHint 通过 `GetGUIThreadInfo` 检查前台线程的 caret/focus，遇到 Electron/Chromium（如 DSH、VS Code）、Firefox、Office、终端、记事本、Java/Qt 等自绘光标宿主再用窗口类白名单兜底；单纯的“窗口在前台”不足以显示。
+- **显示闸门（唯一）**：仅当小狼毫**真正的候选窗**可见（可见 `WeaselPanel`，且窗口矩形宽 ≥180、高 ≥70；排除 43–64px 的 icon-only 状态图标通知窗）**并且** 存在可编辑输入焦点时显示。RimeHint 通过 `GetGUIThreadInfo` 检查前台线程的 caret/focus，遇到 Electron/Chromium（如 DSH、VS Code）、Firefox、Office、终端、记事本、Java/Qt 等自绘光标宿主再用窗口类白名单兜底；单纯的“窗口在前台”不足以显示。
 - **展开**：候选窗出现时贴在其下方 6px，内容为 `Tab / Shift+Tab 移动高亮 · 空格 确认 · Ctrl+C 下一页 · Ctrl+A 上一页`，右侧有「收起」「隐藏」按钮。候选窗移动时跟随；超出屏幕时自动夹回工作区；下方放不下则显示在候选窗上方。
 - **收起**：缩成一条只写「操作提示」的小条，带「展开」「隐藏」按钮；同样只在输入时出现。
 - **隐藏**：候选时不再显示提示条；可以从托盘图标左键单击、托盘右键菜单、设置窗口或 API 重新打开。
@@ -234,11 +235,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
    - commit `1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9`
    - zip SHA-256 `c06d86bb818d9f47f4697f24165586c8d79970daf2dc9c38f817c603e07df652`
 3. 把现有 Rime 用户目录（默认 `%APPDATA%\Rime`）备份到 `%APPDATA%\Rime-Backups\rime-user-backup-<时间戳>.zip`，**跳过被进程占用的 `*.userdb` 和 `sync`**。
-4. 复制雾凇拼音的词典/配套文件（`cn_dicts`、`en_dicts`、`opencc`、`lua`、`melt_eng.*`、`radical_pinyin.*` 等），再复制本仓库的 `config/default.custom.yaml`、`config/rime_ice.schema.yaml`、`config/rime_ice.custom.yaml`，并复制 `config/lua/rime_mode.lua` 到 `lua\rime_mode.lua`。**你之前在 `rime_ice.custom.yaml` 里设置的 `translator/enable_user_dict: true/false`（习惯学习开关）会被读取并在覆盖后保留**；`*.userdb` / `sync` 完全不碰。不改 `weasel.custom.yaml`。
-5. 调用 `WeaselDeployer.exe /deploy` 重新部署，并检查编译产物、默认方案、模糊音、左右 `Shift: commit_code`、四条候选键位和 `lua_processor@*rime_mode` 是否真的落到 `build/`。
+4. 复制雾凇拼音的词典/配套文件（`cn_dicts`、`en_dicts`、`opencc`、`lua`、`melt_eng.*`、`radical_pinyin.*` 等），再复制本仓库的 `config/default.custom.yaml`、`config/rime_ice.schema.yaml`、`config/rime_ice.custom.yaml`、`config/weasel.custom.yaml`（只写入 `show_notifications: false`，关闭小狼毫自带的中/英切换状态图标与通知），并复制 `config/lua/rime_mode.lua` 到 `lua\rime_mode.lua`。**你之前在 `rime_ice.custom.yaml` 里设置的 `translator/enable_user_dict: true/false`（习惯学习开关）会被读取并在覆盖后保留**；`*.userdb` / `sync` 完全不碰。原 `weasel.custom.yaml`（若有）会在第 3 步备份中。
+5. 调用 `WeaselDeployer.exe /deploy` 重新部署，并检查编译产物、默认方案、模糊音、左右 `Shift: commit_code`、四条候选键位、`lua_processor@*rime_mode` 和 `build/weasel.yaml` 的 `show_notifications: false` 是否真的落到 `build/`。
 6. 安装 RimeHint 操作提示条：若已有 `RimeHint.exe` 在运行先结束旧进程（释放 exe 文件占用），再复制到 `%LOCALAPPDATA%\RimeHint\RimeHint.exe`（**保留已有的 `state.txt`**；旧版遗留的 `mode_indicator.txt` 会被删除；不保存、不显示任何中/英徽标）；写入开机启动项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `RimeHint`；启动安装版并等待命名管道 `RimeHint_Control` 响应 `status`。
 
-> **注意**：安装会覆盖你的 `default.custom.yaml`、`rime_ice.schema.yaml`、`rime_ice.custom.yaml` 与 `lua\rime_mode.lua`（原文件已在第 3 步备份），只自动保留 `rime_ice.custom.yaml` 里的学习开关。如果你自定义过 `schema_list`、键位或其它补丁，安装后请对照备份手动合并。`default.custom.yaml` 中本仓库保留了 `rime_ice` 与朙月的六个旧方案；其他额外方案需自行加回。第 3 步备份**不包含** `*.userdb` / `sync`（用户词频与同步快照），安装也不会动它们；RimeHint 的提示条/模式状态同样不进入备份包。
+> **注意**：安装会覆盖你的 `default.custom.yaml`、`rime_ice.schema.yaml`、`rime_ice.custom.yaml`、`weasel.custom.yaml` 与 `lua\rime_mode.lua`（原文件已在第 3 步备份），只自动保留 `rime_ice.custom.yaml` 里的学习开关。如果你自定义过外观、`schema_list`、键位或其它补丁，安装后请对照备份手动合并；`weasel.custom.yaml` 只关掉了原生中/英切换通知，不涉及候选窗配色/字体。`default.custom.yaml` 中本仓库保留了 `rime_ice` 与朙月的六个旧方案；其他额外方案需自行加回。第 3 步备份**不包含** `*.userdb` / `sync`（用户词频与同步快照），安装也不会动它们；RimeHint 的提示条状态同样不进入备份包。
 
 常用参数：
 
@@ -266,7 +267,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Archive .\rime-i
 > - 2026-12-26：`-PlanOnly`、临时目录 `-SkipDeploy` 安装（默认下载路径与固定 SHA-256 校验、`-SourceDir` 离线路径）、备份压缩包成员（确认跳过 `*.userdb`）、回滚解压、隔离副本基准复测（75/76）均已跑通。当天线上部署是在封装脚本之前用同一组文件手工完成的。
 > - 2026-12-27 首轮：对新增键位、Lua 模式观测器与 RimeHint 做完整安装验证。首次真实安装被校验拦下（复制上游 `default.yaml` 后 `Shift_R: noop` 覆盖了期望值）；修正后通过：生成备份 `rime-user-backup-20261227-004623.zip`，部署退出码 0（5.1 s），校验通过（模糊音 / 四条键位 / `lua_processor@*rime_mode`），RimeHint 安装到 `%LOCALAPPDATA%\RimeHint`、开机启动项写入、管道就绪；随后在真实记事本中完成了中文组字、Shift 切英、英文直出、再回中文的实测（见 [docs/REPORT.md](docs/REPORT.md) 第九节）。
 > - 2026-12-27 后续更新①：根据反馈把 Shift 改成 `commit_code`（原样上屏已敲字母）、中/英浮标默认关闭，并加入 `userdict.ps1` 学习开关保护。完整重装成功：备份 `rime-user-backup-20261227-005952.zip`，部署退出码 0（1.1 s），校验全部通过。隔离回读：`shift_behavior_test.py` 8/8 通过；线上 `build/default.yaml` 含 `Shift_L/Shift_R: commit_code`。
-> - 2026-12-27 后续更新②（当前最新）：根据反馈**彻底删除中/英浮标、空闲预览、托盘气泡**，提示条只在真实组字（候选窗可见）时出现。已在真实记事本里实测：`shita` 候选时只显示候选窗 + 提示条（无徽标），按 Shift 后正文原样落 `shita` 且提示条消失、无任何浮层；保存后空闲无任何 RimeHint 可见窗口。日志与截图见 [docs/no-overlay-gui6.log](docs/no-overlay-gui6.log)、[`gui-15…18`](docs/screenshots/)；完整部署与回滚记录见 [docs/REPORT.md](docs/REPORT.md) 第十一节。
+> - 2026-12-27 后续更新②：根据反馈**彻底删除中/英浮标、空闲预览、托盘气泡**，提示条只在真实组字（候选窗可见）时出现。已在真实记事本里实测：`shita` 候选时只显示候选窗 + 提示条（无徽标），按 Shift 后正文原样落 `shita` 且提示条消失、无任何浮层；保存后空闲无任何 RimeHint 可见窗口。日志与截图见 [docs/no-overlay-gui6.log](docs/no-overlay-gui6.log)、[`gui-15…18`](docs/screenshots/)；完整部署与回滚记录见 [docs/REPORT.md](docs/REPORT.md) 第十一节。
+> - 2026-12-27 后续更新③（当前最新）：用户指出用 Shift 切换时仍会看到白色「中」图标连同提示条。定位到两处：小狼毫原生的 `show_notifications` 会在空闲切中/英时画 icon-only 状态窗，RimeHint 旧闸门只看 `WeaselPanel` 可见而误挂提示条。已新增 `weasel.custom.yaml` 设 `show_notifications: false`，RimeHint 只认宽 ≥180、高 ≥70 的真正候选窗。干净实机验证：组字时可见 `WeaselPanel` 256×319 + 提示条；Shift 后 0.35s/1.55s 均无可见窗口；空闲连续 Shift 切英/回中并用 20ms 采样 1.8s，`WeaselPanel` 可见记录为 `[]`，状态 `mode=zh; hint_visible=off`。日志见 [docs/no-native-notify-gui7.log](docs/no-native-notify-gui7.log)，部署与报告见 [docs/REPORT.md](docs/REPORT.md) 第十二节。重装后当前保留的提示条状态为 `hidden`（不主动显示；要恢复候选时的提示条可执行 `hint.ps1 -Action show`）。
 > - **未在另一台干净机器上独立验收**；首次使用仍建议先看 `-PlanOnly` 输出。
 
 ## 回滚
@@ -335,6 +337,7 @@ deepseek-weasel-rime/
 │  ├─ default.custom.yaml      # schema_list 首项 rime_ice + 左右 Shift: commit_code（原样上屏字母再切英）
 │  ├─ rime_ice.schema.yaml     # 雾凇拼音 schema：4 条模糊音 + lua_processor@*rime_mode
 │  ├─ rime_ice.custom.yaml     # 搜狗式键位 + translator/enable_user_dict: true（习惯学习开关）
+│  ├─ weasel.custom.yaml       # show_notifications: false（关闭小狼毫原生中/英切换状态图标与通知）
 │  └─ lua/rime_mode.lua        # 只读引擎模式观测：真实 ascii_mode → ime_mode.txt；不驱动任何 UI
 ├─ hint/
 │  ├─ RimeHint.cs              # 仅输入时显示的操作提示条 + 设置 + 命名管道 API（C# 5）；无徽标/预览/气泡
@@ -360,6 +363,8 @@ deepseek-weasel-rime/
    ├─ smoke-commitcode-output.txt  # commit_code 实机记事本冒烟保存并回读的最终文本
    ├─ no-overlay-gui6.log      # 2026-12-27 无浮标/无空闲浮层实测状态日志
    ├─ install-no-overlay.log   # 2026-12-27 最终安装日志（路径已脱敏）
+   ├─ no-native-notify-gui7.log     # 2026-12-27 关闭原生状态通知 + 只挂真实候选窗的实机日志
+   ├─ install-no-native-notify.log  # 2026-12-27 含 weasel.custom.yaml 的最终安装日志（已脱敏）
    └─ screenshots/             # 18 张实机截图（gui-15~18 为无浮标最新实测；gui-08~14 为历史可选/已移除功能）
 ```
 
@@ -387,7 +392,11 @@ Rattle 是 Anthropic 开源的、类 Rust 的研究预览语言（强项是形�
 
 **会不会改动我的外观主题？**
 
-不会。`weasel.custom.yaml` 原样保留；只替换候选词来源与键位行为，另外加一个独立的 RimeHint 操作提示条（不是候选窗皮肤）。它只在真正输入时出现，没有中/英徽标、没有空闲预览、没有气泡；不想要任何额外浮窗也可以直接退出 RimeHint（或用 `-Action hide`），不影响输入法本体。
+不会改动候选窗配色/字体。`weasel.custom.yaml` 只写入 `show_notifications: false`，用来关掉小狼毫自带的中/英切换状态图标与通知（原文件会进入安装备份）；其余是替换候选词来源与键位行为，另外加一个独立的 RimeHint 操作提示条（不是候选窗皮肤）。它只在真正的候选列表出现时显示，没有中/英徽标、没有空闲预览、没有气泡；不想要任何额外浮窗也可以直接退出 RimeHint（或用 `-Action hide`），不影响输入法本体。
+
+**按 Shift 时弹出的白色「中」/「英」图标和提示条为什么还在？**
+
+那个白底「中」是小狼毫**原生**的切换状态通知（`show_notifications`），不是 RimeHint 的模式徽标。2026-12-27 最新版已在 `config/weasel.custom.yaml` 中设为 `false`，部署后 `build/weasel.yaml` 校验为 `show_notifications: false`；同时 RimeHint 只把提示条挂在真正的候选窗（宽 ≥180、高 ≥70）旁，不再把 icon-only 的状态小窗当成候选窗。因此空闲切中/英、或 Shift 上屏后无候选时，既没有白色状态图标，也不会再有提示条。安装后若仍看到，请先重跑 `install.ps1` 并确认 `build/weasel.yaml` 含 `show_notifications: false`；配置生效需要小狼毫重新部署。
 
 **按 Shift 后是上屏英文，而不是输入 `shita` 选中文？**
 
@@ -422,7 +431,7 @@ Rattle 是 Anthropic 开源的、类 Rust 的研究预览语言（强项是形�
 - 升级 rime-ice 上游版本需要改 `scripts/install.ps1` 里的固定 commit 与 SHA-256，并用 `bench.py` 复测后再晋级；不要直接追 main。
 - 终端里首次运行 `install.ps1` 时，PowerShell 执行策略可能需要 `-ExecutionPolicy Bypass`（见上面命令）。
 - RimeHint 仅支持 Windows + .NET Framework 4.x（Win10/11 自带）；未做代码签名，首次运行可能触发 SmartScreen 提示。它不是输入法本体，不注入键、不联网。
-- **没有任何浮动中/英徽标或空闲提示**；提示条只在 `WeaselPanel` 候选窗可见且前台控件像可编辑输入框时出现，依赖 Weasel 0.18.0 的候选窗类名和 Windows 自带控件/宿主类白名单；只在记事本与单显示器 150% DPI 下做了真实鼠标/键盘实测，其他应用（浏览器、Office、终端、全屏/管理员窗口）与多屏混合 DPI 未逐一验证。极端自绘输入框既无 caret/focus 又不在白名单时，提示条可能不出现（不影响打字）。
+- **没有任何浮动中/英徽标、原生状态图标通知或空闲提示**；提示条只在真正的 `WeaselPanel` 候选窗（宽 ≥180、高 ≥70）可见且前台控件像可编辑输入框时出现，依赖 Weasel 0.18.0 的候选窗类名、小窗尺寸阈值和 Windows 自带控件/宿主类白名单；只在记事本与单显示器 150% DPI 下做了真实鼠标/键盘实测，其他应用（浏览器、Office、终端、全屏/管理员窗口）与多屏混合 DPI 未逐一验证；极大字号/极高 DPI 下若候选窗小于 180×70 也可能不显示提示（不影响候选与打字）。极端自绘输入框既无 caret/focus 又不在白名单时，提示条可能不出现（不影响打字）。
 - 用户词典自动学习记录的是**选词频次/自造词**，不等于搜狗整句语法模型或云联想；`userdict.ps1` 的 `import/restore` 只做合并（负数次数用于标记删除），**不提供整库回滚**，不能恢复被删除的旧记录；真要回滚整库只能事先在停止写入时手动复制整个 `rime_ice.userdb` 目录。第三方搜狗 `.scel` 等二进制词库需先转 TSV，本仓库未附带转换器。
 - RimeHint 管道命令（show/collapse/hide/expand/toggle/settings/status）与新版设置窗口已实测；托盘右键菜单项逐项鼠标点击、自启勾选写注册表两条路径是代码级支持/部分验证。`rime_mode.lua` 仍会写入 `ime_mode.txt`，但不再有任何 UI 消费它。
 

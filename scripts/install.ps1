@@ -7,9 +7,10 @@
     1) 备份当前 Rime 用户目录（跳过 *.userdb、sync，避免锁文件）；
     2) 下载并校验固定版本的 rime-ice（雾凇拼音）归档，复制方案、词库、Lua、OpenCC；
     3) 覆盖本仓库的用户配置：config\default.custom.yaml、config\rime_ice.schema.yaml、
-       config\rime_ice.custom.yaml（保留其中已有的输入习惯学习开关），并复制 config\lua\rime_mode.lua；
-    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L/Shift_R: commit_code、候选键位、模式镜像 Lua）；
-    5) 安装桌面辅助 RimeHint（操作提示条 + 本地控制 API；无浮动徽标，仅在输入时候选窗可见才显示）到
+       config\rime_ice.custom.yaml（保留其中已有的输入习惯学习开关）、config\weasel.custom.yaml
+       （关闭小狼毫原生中/英切换通知图标），并复制 config\lua\rime_mode.lua；
+    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L/Shift_R: commit_code、候选键位、模式镜像 Lua、show_notifications: false）；
+    5) 安装桌面辅助 RimeHint（操作提示条 + 本地控制 API；无浮动徽标，只在真正候选窗出现时显示，通知/状态图标小窗不挂提示）到
        %LOCALAPPDATA%\RimeHint，注册开机自启并启动（-NoHint 可跳过）。
   需要本机已安装小狼毫（Weasel 0.18.x，自动查找 WeaselDeployer.exe / rime.dll）。
 .PARAMETER RimeUserDir
@@ -73,7 +74,7 @@ $CopyFiles = @(
   'double_pinyin_ziguang.schema.yaml'
 )
 $CopyDirs = @('cn_dicts', 'en_dicts', 'opencc', 'lua')
-$OverlayFiles = @('default.custom.yaml', 'rime_ice.schema.yaml', 'rime_ice.custom.yaml')
+$OverlayFiles = @('default.custom.yaml', 'rime_ice.schema.yaml', 'rime_ice.custom.yaml', 'weasel.custom.yaml')
 $OverlayLua = 'rime_mode.lua'
 
 function Find-WeaselDir {
@@ -240,6 +241,9 @@ function Test-WeaselDeployment {
   if ($ls -notmatch 'derive/\^\(\[bjdpqtxmnl\]\)in\$/\$1ing/') { throw '校验失败：模糊音 in→ing 规则未出现在线上 schema' }
   if ($ls -notmatch 'lua_processor@\*rime_mode') { throw '校验失败：线上 rime_ice.schema.yaml 没有加载 lua_processor@*rime_mode' }
   if (-not (Test-Path -LiteralPath (Join-Path $UserDir 'rime_ice.custom.yaml'))) { throw '校验失败：缺少 rime_ice.custom.yaml' }
+  if (-not (Test-Path -LiteralPath (Join-Path $UserDir 'weasel.custom.yaml'))) { throw '校验失败：缺少 weasel.custom.yaml' }
+  $bw = Get-Content -LiteralPath (Join-Path $build 'weasel.yaml') -Raw -Encoding UTF8
+  if ($bw -notmatch '(?m)^\s*show_notifications:\s*false\b') { throw '校验失败：build\weasel.yaml 中 show_notifications: false 未生效（原生中/英提示图标未关闭）' }
   if (-not (Test-Path -LiteralPath (Join-Path $UserDir 'lua\rime_mode.lua'))) { throw '校验失败：缺少 lua\rime_mode.lua' }
   $bc = Get-Content -LiteralPath (Join-Path $build 'rime_ice.schema.yaml') -Raw -Encoding UTF8
   if ($bc -notmatch 'lua_processor@\*rime_mode') { throw '校验失败：build\rime_ice.schema.yaml 未加载 lua_processor@*rime_mode（模式镜像未生效）' }
@@ -248,7 +252,7 @@ function Test-WeaselDeployment {
   if ($bc -notmatch 'accept:\s*"Control\+c",\s*send:\s*Page_Down,\s*when:\s*has_menu') { throw '校验失败：Ctrl+C → Page_Down 未进入 build 候选键位' }
   if ($bc -notmatch 'accept:\s*"Control\+a",\s*send:\s*Page_Up,\s*when:\s*has_menu') { throw '校验失败：Ctrl+A → Page_Up 未进入 build 候选键位' }
   if ($bc -notmatch 'page_size:\s*5') { throw '校验失败：menu/page_size: 5 未生效' }
-  Write-Host '[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_code、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode 均在位'
+  Write-Host '[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_code、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode、show_notifications: false 均在位'
 }
 
 # ---- main ----
@@ -332,7 +336,7 @@ try {
   $luaDstDir = Join-Path $RimeUserDir 'lua'
   if (-not (Test-Path -LiteralPath $luaDstDir)) { New-Item -ItemType Directory -Path $luaDstDir -Force | Out-Null }
   Copy-Item -LiteralPath (Join-Path $OverlayDir ('lua\' + $OverlayLua)) -Destination (Join-Path $luaDstDir $OverlayLua) -Force
-  Write-Host ("[复制] 已写入 " + $RimeUserDir + "（覆盖 " + ($OverlayFiles -join '、') + " 与 lua\" + $OverlayLua + "；weasel.custom.yaml 外观与 *.userdb 未动）")
+  Write-Host ("[复制] 已写入 " + $RimeUserDir + "（覆盖 " + ($OverlayFiles -join '、') + " 与 lua\" + $OverlayLua + "；weasel.custom.yaml 只写 show_notifications: false；*.userdb 未动）")
   Invoke-WeaselDeploy -Dir $weasel -Skip:$SkipDeploy
   if (-not $SkipDeploy) {
     Test-WeaselDeployment -UserDir $RimeUserDir

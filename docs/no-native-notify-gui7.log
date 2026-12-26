@@ -1,0 +1,17 @@
+2026-12-27 01:25-01:26 Asia/Shanghai | Weasel 0.18.0, 150% single display, Notepad hwnd=18222516 pid=35408
+Native show_notifications: false already deployed into %APPDATA%\Rime\weasel.custom.yaml and build\weasel.yaml.
+Tested binary: deepseek-weasel-rime\hint\bin\RimeHint.exe (25,600 bytes, sha256 6576b9d789dab65873b0f37250a83c1eaacf22a2f4b3ea1fa7484d65d7ac8710), RimeHint pid 44964.
+Clean run: PowerShell status was NOT invoked until after restoring foreground (to avoid focus stealing).
+mode start zh old fg 27070226 notepad 18222516
+focused: WeaselPanel/RimeHint visible []
+typed nihao:
+  composing visible: HintForm pid 44964 rect (63, 699, 826, 733) 763x34; WeaselPanel pid 35408 rect (63, 374, 319, 693) 256x319; mode zh
+after Shift +0.35s: visible [] mode en
+after Shift +1.55s: visible [] mode en
+idle Shift back to Chinese, sampled every 20ms for 1.8s:
+  WeaselPanel visible during idle en->zh shift (1.8s): [] mode zh
+idle visible: []
+after restoring foreground, hint.ps1 -Action status:
+  state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed
+
+Note: one earlier attempt invoked PowerShell status while composing and that process stole foreground focus; its observed 256x321 panel was discarded and is not evidence. The run above is the clean rerun.

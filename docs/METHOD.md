@@ -161,7 +161,7 @@
 - **测试状态与真实使用分开**：UI 自动化只能作为冒烟，不能替代隔离断言；受控自动化会话里曾出现窗口遮挡/前台变化（截图抓到别的窗口），该次数值未计为证据，报告中只引用有窗名、前台、状态回读或保存文件互证的记录；不把巧合当验证。
 - **管理工具先分清语义**：`export/import` 是文本合并，`restore` 也是合并；安装器备份排除被锁的 userdb。文档必须明确「怎么备份」「怎么合并」「怎么真正回滚」，避免用户把 restore 当回滚。
 
-## 11. 第四轮实际使用反馈：不需要的 UI 要删除，不能只“默认关闭”；显示闸门对齐真实输入态（2026-12-27 最终状态）
+## 11. 第四轮实际使用反馈：不需要的 UI 要删除，不能只“默认关闭”；显示闸门对齐真实输入态（2026-12-27，历史过程）
 
 §10 把中/英浮标改成默认关闭，但用户实际使用时仍看到中文浮标与提示在无输入框时挡字。根因是旧版仍保留 `ModeBadgeForm`，且托盘左键/设置/show 等会触发右下角 2.5 秒预览、写入失败会弹托盘气泡；只改默认值无法让这些显示路径消失。这轮把方法补成：**否定的体验需求（不要某类提示/图标）要验证所有显示路径都被删除或关闭，而不是只验证默认值。**
 
@@ -193,3 +193,37 @@
 - **前台/输入框判定必须基于引擎与系统真实值**：`WeaselPanel` 可见 + GTI caret/focus（对无 caret 的 Electron 等用类白名单）比键盘钩子/轮询键状态可靠；本项目早先尝试全局钩子在受控会话读不到注入键，最终未采用。
 - **测试证据要互证且清理历史残留**：交付只用无旧徽标的 `gui-15…18` 与最终日志；`gui-08…14` 明确标为历史可选功能，旧 `mode_indicator.txt` 由安装器清理。截图曾遇到其它窗口遮挡/裁切，均重拍后才入库。
 - **限制**：单显示器 150% DPI、Weasel 0.18.0 + 记事本实测；托盘右键各菜单项逐项点击、设置窗内自启失败 MessageBox、浏览器/Office/终端等全面板矩阵未逐项验证；极端自绘输入框若既无 GTI caret/focus 又不在类白名单，提示条可能不显示，但不会在空闲时误显示。详见 [REPORT.md](REPORT.md) 第十一节。
+
+## 12. 第五轮：可见的同名窗口不等于候选窗；原生通知也要从配置层关掉（2026-12-27，最终状态）
+
+### 12.1 反馈 → 判据 → 根因
+
+- **反馈**：用户截图并说「在这种时候也不要有」：正文正在输入 `是s`，没有候选词列表，却同时出现一个白色「中」方块和下方操作提示条。新判据：**只有真实候选列表出现时，才允许有 RimeHint 提示条；空闲或仅模式通知时，原生与自建都不允许有任何可见图标/提示。**
+- **根因一**：白色「中」是小狼毫**原生**的切换通知，不是 RimeHint 的旧徽标。Weasel 源码 `WeaselUI/StandardLayout.cpp` 的 `ShouldDisplayStatusIcon()` 在 `((status.ascii_mode && !inline_preedit) || !composing || !aux.empty())` 时把 `WeaselPanel` 画成单图标窗，`STATUS_ICON_SIZE = GetSystemMetrics(SM_CXICON)`（150% DPI 下 43–64px 见方）；`RimeWithWeasel.cpp` 的 `_UpdateShowNotifications` 由 `show_notifications` 控制。之前只删 RimeHint 徽标并没有关这个原生源。
+- **根因二**：RimeHint 旧闸门用 `WeaselPanel` 窗口类 + 可见 + 可编辑焦点，足以命中正常候选，但把同类的 icon-only 状态窗也当真候选，导致提示条挂在它旁边。仅修 RimeHint 或仅关原生通知都不够：前者仍会弹原生「中」，后者仍可能让提示条误挂其它可见小窗。
+
+### 12.2 实现
+
+- 原生侧：新增 [`../config/weasel.custom.yaml`](../config/weasel.custom.yaml)，只写 `show_notifications: false`；通过官方 `WeaselDeployer /deploy` 让 Rime 生成 `build/weasel.yaml`（实测 `show_notifications: false`）。不回滚、不修改自定义配色，不用重启 `WeaselServer`。
+- RimeHint 侧：`TickNow()` 的显示条件改为 `panelVisible && hasPanelRect && pr.Width >= 180 && pr.Height >= 70 && !settingsOpen && state != Hidden && IsEditableForeground()`。`WeaselPanel` 仍是必要条件，但 icon-only 通知窗被尺寸下限排除；配合原生开关关闭，两层独立兜底。
+- 安装器：`$OverlayFiles` 加入 `weasel.custom.yaml`，部署校验新增 `build/weasel.yaml` 的 `show_notifications: false`；仍保留 `rime_ice.custom.yaml` 的学习开关，不碰 `*.userdb`/`sync`。提示条状态 `state.txt` 不动；本轮 live 保留此前 `hidden`，因此最终安装后提示条也不会在候选时自动出现（想启用可 `hint.ps1 -Action show`）。
+
+### 12.3 验证判据与证据
+
+| 判据 | 方法 | 实测 |
+|---|---|---|
+| 原生通知关闭 | 回读 `weasel.custom.yaml` 哈希 + `build/weasel.yaml` 关键字 | 仓库与 `%APPDATA%\Rime` 哈希相同；build 第 487 行 `show_notifications: false` |
+| 组字时提示条仍只挂真实候选 | 真实记事本输入 `nihao`，枚举可见 RimeHint 与 `WeaselPanel` 矩形 | 提示条 763×34；`WeaselPanel` 256×319；无 icon-only 小窗、无徽标/原生字块 |
+| Shift 后立即全隐 | 按 Shift 后 0.35 s 与 1.55 s 各枚举一次 | 两次均可见窗口 `[]`，引擎 `en` |
+| 空闲切中/英不出任何图标或提示 | 不输入，按 Shift 切英再切回中文；20 ms 采样连续 1.8 s | `WeaselPanel` 可见记录 `[]`；最终 `mode=zh; hint_visible=off; badge=removed` |
+| 新安装版可部署且保持 | 新 `install.ps1` 完整跑一次并回读 exe/自启/状态 | 退出 0；部署 2.1 s 校验全过；安装版 PID 51032，exe 与仓库 SHA 相同，Run 指向安装版，state=hidden |
+
+- 测试脚本注意：第一轮在组字过程中调用 PowerShell `hint.ps1 status`，PowerShell 抢了前台，枚举到 256×321 的无关面板，该轮作废；改为先 AttachThreadInput 聚焦记事本、不在过程中启动任何抢焦点进程、恢复原前台后再查状态，干净重跑得到上表结果。原始日志 [`no-native-notify-gui7.log`](no-native-notify-gui7.log)、安装日志 [`install-no-native-notify.log`](install-no-native-notify.log)、详细记录 [REPORT.md](REPORT.md) 第十二节。
+
+### 12.4 方法教训与边界
+
+- **同名/同类窗口不一定同角色**：一个系统控件类可以承载候选、状态图标、通知等多种布局；判据要加上业务几何特征（真正候选的宽高下限），并用真实窗口枚举交叉验证，而不是看到类名就当成输入态。
+- **自建 UI 退场后要追到原生来源**：只删自己的徽标仍可能看到“看起来像自己”的图标；沿截图尺寸/样式追到 Weasel 源码与 `show_notifications` 才找到真正源头。配置层优先，不改上游二进制。
+- **“无输入时零浮层”要测切换动作本身**：空闲稳定态本来就可能无窗口；必须在空闲时实际按 Shift 切英/回中并高频采样窗口枚举，才能发现 icon-only 通知。
+- **最终 live 状态**：提示条 `state=hidden`（保留自此前用户态），所以当前连组字提示条也不显示；这是比“只挂真实候选”更保守的本机状态，可用 API 打开。若希望安装器默认也关闭提示条，可后续把 `LoadState()` 默认值改为 hidden，但本次未改源码默认，仅如实记录 live 状态。
+- **未测/限制**：Weasel 0.18.0 + Windows 11 + 150% 单屏 + 记事本实测；其它应用/显示器、极大字号下真正候选窗小于 180×70 的极端布局未测；不涉及修改上游 Weasel/librime 二进制。

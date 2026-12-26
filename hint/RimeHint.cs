@@ -720,7 +720,11 @@ namespace RimeHint
                 if (hasPanelRect) pr = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
             }
 
-            bool showHint = panelVisible && hasPanelRect && !settingsOpen && state != HintForm.StateHidden && IsEditableForeground();
+            // 只有真正的候选窗才贴提示条。Weasel 切换中/英时可能短暂只画一个
+            // STATUS_ICON_SIZE 的状态图标小窗（约 32–64px），那种状态不是候选列表，
+            // 不能把提示条挂在它下面。
+            bool candidatePanel = panelVisible && hasPanelRect && pr.Width >= 180 && pr.Height >= 70;
+            bool showHint = candidatePanel && !settingsOpen && state != HintForm.StateHidden && IsEditableForeground();
             if (showHint)
             {
                 Rectangle wa = Screen.FromRectangle(pr).WorkingArea;
