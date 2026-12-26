@@ -1,0 +1,13 @@
+*.userdb/
+sync/
+logs/
+env/
+rime-ice/
+venv/
+.venv/
+__pycache__/
+*.pyc
+backups/
+*.zip
+.DS_Store
+Thumbs.db

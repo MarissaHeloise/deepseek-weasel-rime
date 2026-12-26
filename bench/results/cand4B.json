@@ -1,0 +1,162 @@
+{
+ "label": "cand4B",
+ "ts": "2026-12-26 23:40:04",
+ "user_dir": "env/cand4B",
+ "schema_requested": "rime_ice",
+ "schema_selected": true,
+ "schema_status": "rime_ice",
+ "schema_name": "雾凇拼音",
+ "cases_sha256": "9eb2b41b0a9121977cba08347b3ce936f79aa4a4a60a03350f151f2143e79518",
+ "elapsed_s": 9.87,
+ "overall": {
+  "n": 4,
+  "top1": 1,
+  "top1_rate": 0.25,
+  "first_page": 1,
+  "first_page_rate": 0.25,
+  "found_any_page": 1,
+  "found_rate": 0.25,
+  "mrr": 0.25,
+  "mean_rank_found": 1,
+  "mean_keystrokes_found": 7,
+  "misses": [
+   "f09:jingtian->今天 (top3=['惊天', '景天', '井田'])",
+   "f10:mintian->明天 (top3=['民田', '民', '敏'])",
+   "f11:xingmin->姓名 (top3=['兴民', '姓闵', '行'])"
+  ]
+ },
+ "categories": {
+  "fuzzy": {
+   "n": 3,
+   "top1": 0,
+   "top1_rate": 0.0,
+   "first_page": 0,
+   "first_page_rate": 0.0,
+   "found_any_page": 0,
+   "found_rate": 0.0,
+   "mrr": 0.0,
+   "mean_rank_found": null,
+   "mean_keystrokes_found": null,
+   "misses": [
+    "f09:jingtian->今天 (top3=['惊天', '景天', '井田'])",
+    "f10:mintian->明天 (top3=['民田', '民', '敏'])",
+    "f11:xingmin->姓名 (top3=['兴民', '姓闵', '行'])"
+   ]
+  },
+  "modern": {
+   "n": 1,
+   "top1": 1,
+   "top1_rate": 1.0,
+   "first_page": 1,
+   "first_page_rate": 1.0,
+   "found_any_page": 1,
+   "found_rate": 1.0,
+   "mrr": 1.0,
+   "mean_rank_found": 1,
+   "mean_keystrokes_found": 7,
+   "misses": []
+  }
+ },
+ "rows": [
+  {
+   "id": "m13",
+   "cat": "modern",
+   "input": "douyin",
+   "expected": "抖音",
+   "note": "",
+   "preedit": "dou yin",
+   "page_size": 5,
+   "first_page_candidates": [
+    "抖音",
+    "都因",
+    "痘印",
+    "逗引",
+    "都"
+   ],
+   "pages_fetched": 1,
+   "rank": 1,
+   "top1": true,
+   "first_page": true,
+   "mrr": 1.0,
+   "keystrokes": 7,
+   "type_through": "",
+   "handled_all": true,
+   "schema_after": "rime_ice"
+  },
+  {
+   "id": "f09",
+   "cat": "fuzzy",
+   "input": "jingtian",
+   "expected": "今天",
+   "note": "in->ing",
+   "preedit": "jing tian",
+   "page_size": 5,
+   "first_page_candidates": [
+    "惊天",
+    "景天",
+    "井田",
+    "敬天",
+    "景甜"
+   ],
+   "pages_fetched": 5,
+   "rank": null,
+   "top1": false,
+   "first_page": false,
+   "mrr": 0.0,
+   "keystrokes": null,
+   "type_through": "",
+   "handled_all": true,
+   "schema_after": "rime_ice"
+  },
+  {
+   "id": "f10",
+   "cat": "fuzzy",
+   "input": "mintian",
+   "expected": "明天",
+   "note": "ing->in",
+   "preedit": "min tian",
+   "page_size": 5,
+   "first_page_candidates": [
+    "民田",
+    "民",
+    "敏",
+    "抿",
+    "悯"
+   ],
+   "pages_fetched": 4,
+   "rank": null,
+   "top1": false,
+   "first_page": false,
+   "mrr": 0.0,
+   "keystrokes": null,
+   "type_through": "",
+   "handled_all": true,
+   "schema_after": "rime_ice"
+  },
+  {
+   "id": "f11",
+   "cat": "fuzzy",
+   "input": "xingmin",
+   "expected": "姓名",
+   "note": "ing->in",
+   "preedit": "xing min",
+   "page_size": 5,
+   "first_page_candidates": [
+    "兴民",
+    "姓闵",
+    "行",
+    "性",
+    "星"
+   ],
+   "pages_fetched": 5,
+   "rank": null,
+   "top1": false,
+   "first_page": false,
+   "mrr": 0.0,
+   "keystrokes": null,
+   "type_through": "",
+   "handled_all": true,
+   "schema_after": "rime_ice"
+  }
+ ]
+}
