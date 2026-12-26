@@ -1,6 +1,6 @@
 # 小狼毫（Weasel）输入体验升级报告
 
-日期：2026-12-26 初版，2026-12-27 多次增订（Asia/Shanghai；最终状态见第十节）
+日期：2026-12-26 初版，2026-12-27 多次增订（Asia/Shanghai；最终状态见第十一节，第十节为上一版历史记录）
 对象：`%APPDATA%\Rime`（Windows 11，Weasel 0.18.0，librime 1.18.0，pid 23056 未重启）  
 方法：评测 → 快照 → 晋级（ODR 已按你的决定不做）
 
@@ -16,7 +16,7 @@
 
 76 条自建评测集上，首候选命中率 **81.58% → 98.68%**，首屏命中率 **81.58% → 100%**，平均 MRR **0.8158 → 0.9934**。真实记事本里也完成了 GUI 冒烟（截图与保存文本见下）。
 
-**另两项最终状态**：可选择的中/英浮标已按反馈默认关闭（任务栏输入法图标本身已有中/英标注），提示条仍保留；个人词频自动学习原本就在工作（`rime_ice.userdb` 已累积 250 条、累计提交 524 次），本轮新增 `scripts/userdict.ps1` 来查看、导出、备份、合并导入与开关学习。
+**另两项最终状态**：**中/英浮动徽标已按使用反馈彻底删除**，右下角空闲预览和托盘气泡也一并删除；操作提示条只在真实组字、候选窗（`WeaselPanel`）可见时出现，其余时候不显示任何 RimeHint 窗口/图标（任务栏输入法图标本身已有中/英标注）。个人词频自动学习原本就在工作（`rime_ice.userdb` 实测 250 条、累计提交 524 次），新增 `scripts/userdict.ps1` 来查看、导出、备份、合并导入与开关学习。
 
 ## 二、改了什么
 
@@ -31,7 +31,7 @@
 
 - `%APPDATA%\Rime\default.custom.yaml`：`schema_list` 第一项改为 `rime_ice`；最终 `ascii_composer/switch_key/Shift_L` 与 `Shift_R` 均为 `commit_code`（历史版本一度用 `commit_text`）。
 - `%APPDATA%\Rime\rime_ice.schema.yaml`：`speller/algebra` 顶部启用上述 4 条规则（其余规则原样保留）。
-- `%APPDATA%\Rime\rime_ice.custom.yaml`：搜狗式候选键位（5 个/页、Tab/Shift+Tab 高亮、Ctrl+C/A 翻页）+ `translator/enable_user_dict: true`（学习开关）；`lua\rime_mode.lua`：仅为可选浮标发布真实 `ascii_mode`。
+- `%APPDATA%\Rime\rime_ice.custom.yaml`：搜狗式候选键位（5 个/页、Tab/Shift+Tab 高亮、Ctrl+C/A 翻页）+ `translator/enable_user_dict: true`（学习开关）；`lua\rime_mode.lua`：只读观测引擎真实 `ascii_mode` 写入 `ime_mode.txt` 供状态查询，不驱动任何 UI。
 - 同时复制 rime-ice 的 `cn_dicts/`、`en_dicts/`、`opencc/`、`lua/`、`melt_eng.*`、`radical_pinyin.*` 等配套文件。
 
 ### Shift 行为（历史阶段：`commit_text` 的隔离探针结果）
@@ -50,7 +50,7 @@
 
 ## 三、评测与计分板
 
-评测集：[`bench/cases.json`](../bench/cases.json)，共 76 条，5 类：常用 24、精确拼音 20、新词 13、模糊音 12、长词/句 7。用例由本机复刻环境通过 `rime.dll` C API 直接驱动（每组重置状态、禁用中文标点），测「首候选 top1、首屏命中、跨页名次、MRR、平均翻页/击键数」；翻页上限 5 页。当时每个候选都在隔离副本（`.tmp/ime-bench/env/`，未提交）里验证，未影响线上候选；各轮结果见 [`bench/results/`](../bench/results/)。
+评测集：[`bench/cases.json`](../bench/cases.json)，共 76 条，5 类：常用 24、精确拼音 20、新词 13、模糊音 12、长词/句 7。用例由本机复刻环境通过 `rime.dll` C API 直接驱动（每组重置状态、禁用中文标点），测「首候选 top1、首屏命中、跨页名次、MRR、平均翻页/击键数」；翻页上限 5 页。当时每个候选都在隔离副本（未提交）里验证，未影响线上候选；各轮结果见 [`bench/results/`](../bench/results/)。
 
 | 运行 | 说明 | Top1 | 首屏 | MRR | 平均排名 | 失败/备注 |
 |---|---|---|---|---|---|---|
@@ -199,7 +199,9 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 - RimeHint 为 GPL-3.0 原创辅助工具，仅 Windows + .NET Framework 4.x；无代码签名；不注入键盘、不联网，只读 `ime_mode.txt` 并监听本机管道。中/英徽标只在启用 `rime_ice` 方案时更新（旧方案不加载观测器）。
 - 未在另一台干净机器上验收；多显示器混合 DPI、托盘右键菜单逐项点击与设置写自启的成功路径未系统验证。
 
-## 十、2026-12-27 收尾第三轮（最终状态）：Shift 原样上屏字母、浮标默认关闭、用户词典管理
+## 十、2026-12-27 收尾第三轮（历史过程）：Shift 原样上屏字母、浮标默认关闭、用户词典管理
+
+> **历史说明**：本节 Shift `commit_code` 与用户词典管理仍然有效；但 **10.2 的“浮标默认关闭”已被第十一节取代**——用户实际使用后反馈中/英浮标仍在且无输入框时也有提示挡字，最终版已彻底删除中/英浮标、设置项、`mode-on/off` API、空闲预览与托盘气泡。保留本节作为迭代过程记录。
 
 第二轮部署后你实际使用又提了三点：① `shita` 组字时按 Shift 你要的是输出 `shita` 然后全部输入英文，而不是输出第一个候选「是他」；② Windows 任务栏输入法图标本来就有中/英标注，不需要在输入栏旁/窗口角落再加中/英浮标；③ 输入习惯学习与词库配置功能是否已有。本轮据此收敛成最终状态。
 
@@ -249,4 +251,50 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 
 - 未验证“把旧 `luna_pinyin.userdb` 迁移/并入 `rime_ice.userdb`”的可行流程；只确认旧库保留在新库之外。
 - 未在新的干净用户目录/第二台机器上完整安装验收；`-PlanOnly` 与临时 `-SkipDeploy` 测试已做。
-- 浮标默认关闭后的最新 UI 未重拍新截图（由源码/安装版状态回读与设置默认值验证）；其余托盘菜单、编辑器通用性、多显示器混合 DPI 限制同第九节。
+- 浮标默认关闭后的最新 UI 当时未重拍新截图；第十一节已补充彻底删除浮标后的真实记事本验收截图与日志。其余托盘菜单、编辑器通用性、多显示器混合 DPI 限制同第九节。
+
+## 十一、2026-12-27 第四轮（最终状态）：彻底删除中/英浮标、空闲预览与气泡；只在真实输入时显示提示条
+
+### 11.1 反馈与根因
+
+- **用户反馈**：“中文浮标在切换shift的时候怎么还在，在没有输入框的时候，不要有图标和提示，这也会挡住我屏幕上的字。”
+- **根因**：第三轮只把可选的 `ModeBadgeForm` 默认值改成关闭，但该功能仍在源码/安装 exe 中且由 `mode_indicator.txt` 控制；旧版托盘/设置/管道 `show` 等操作会调用 `ShowPreviewForFeedback()` 在屏幕右下角强制预览 2.5 秒，隐藏/开机自启失败会调用托盘 `ShowBalloonTip`。因此中/英浮标或预览/气泡仍可能在无候选窗时盖在屏幕文字上。**“默认关闭”不等于“没有浮层”**，对已明确不需要的 UI 必须删除并让状态机里不存在该显示路径。
+
+### 11.2 改动（[`../hint/RimeHint.cs`](../hint/RimeHint.cs)、[`../scripts/hint.ps1`](../scripts/hint.ps1)、[`../scripts/install.ps1`](../scripts/install.ps1)）
+
+- **删除** `ModeBadgeForm`、模式浮标字段/菜单项/设置复选框、`LoadModeIndicator`/`SaveModeIndicator`、`mode_indicator.txt` 读写；`mode on/off/mode-on/mode-off` 管道命令固定返回 `err floating mode badge has been removed`，`hint.ps1` 的合法 `-Action` 列表不再包含它们。
+- **删除** `previewUntil`、`ShowPreviewForFeedback()`、所有托盘 `ShowBalloonTip`；托盘左键只展开保存状态，不再短暂弹窗。隐藏/自启失败改用 MessageBox（只在用户主动操作设置时出现）。
+- **唯一显示闸门**：`TickNow()`（20ms）中 `showHint = panelVisible && hasPanelRect && !settingsOpen && state != Hidden && IsEditableForeground()`。`panelVisible` 来自枚举/查找可见的 `WeaselPanel`（Weasel 0.18.0 真实候选窗，只在实际组字时可见）；`IsEditableForeground()` 用 `GetGUIThreadInfo` 检查前台线程 `hwndCaret`/`hwndFocus`/GUI_INMOVESIZE，若 Electron/Chromium（GTI 无 caret）等自绘控件则用 `GetClassName` 的宿主类前缀白名单（Chrome_WidgetWin、MozillaWindowClass、ApplicationFrameWindow、CASCADIA_HOSTING_WINDOW_CLASS、ConsoleWindowClass、WindowsForms10.、HwndWrapper、OpusApp、XLMAIN、PPNTP/PowerPnt、Scintilla、RichEdit、SunAwt、Qt5/Qt6、WwG、gdkWindowToplevel 等）兜底。只要不满足，立即 `form.Hide()`；**没有任何 preview 分支**。
+- **状态与排障**：`status` 新格式 `state=<expanded|collapsed|hidden>; mode=<zh|en>; mode_source=rime|missing; hint_visible=<on|off>; badge=removed`。`hint_visible` 是当前实际可见性而非保存状态。`rime_mode.lua` 保留为只读观测器（`ime_mode.txt` 仅用于 `mode`/`mode_source` 查询），不再驱动任何 UI。
+- **设置窗口**：`SettingsForm` 改为 680×350、仅提示条三选一 + 开机自启复选框 + 灰字说明“只在正在输入（候选窗出现）时显示；无输入时不显示任何浮层。”；无模式浮标选项。最终截图 [`gui-18-settings-no-mode-toggle.png`](screenshots/gui-18-settings-no-mode-toggle.png)。（第一次截到的中间图文案尾部被裁切，未纳入交付；缩短文案重编译后再截为最终图。）
+- **安装器**：`install.ps1` 的 RimeHint 步骤复制新 exe、保留 `state.txt`、**删除遗留 `mode_indicator.txt`**、写入开机自启并启动安装版；Rime 配置校验（`Shift_L/Shift_R: commit_code`、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A、`lua_processor@*rime_mode`、`translator/enable_user_dict` 保留）不变。
+- 最终编译产物 [`../hint/bin/RimeHint.exe`](../hint/bin/RimeHint.exe) **25,600 字节**，SHA-256 `46248c6f8130efdfe6017401cfc23973b27ad9bb786486ba97007399b1a33d3a`（仓库与 `%LOCALAPPDATA%\RimeHint\RimeHint.exe` 校验一致）。
+
+### 11.3 验收证据（真实记事本 + 状态/窗口枚举 + 安装版）
+
+**真实记事本全过程**（用 `AttachThreadInput` 聚焦记事本的验收脚本，日志归档 [`no-overlay-gui6.log`](no-overlay-gui6.log)，截图 [`gui-15`](screenshots/gui-15-no-badge-zh-candidates.png)…[`gui-17`](screenshots/gui-17-idle-no-overlay.png)）：
+
+1. 启动空闲：`state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed`，顶层可见 RimeHint 窗口 **0**。
+2. 输入 `nihao`：候选窗出现；`ime_mode.txt=zh`，`hint_visible=on`，可见 RimeHint **仅 1 个**：HintForm `(63,643,826,677)`（763×34 提示条）。同轮辅助截图显示候选窗 + 下方操作提示条，**无中/英徽标**。
+3. 按左 Shift：正文原样提交 `nihao`（不是「你好」），`ime_mode.txt=en`，`hint_visible=off`，可见 RimeHint **0**。随后键入 `hello world` 直出，仍无任何浮层。
+4. 再按 Shift 回中文输入 `shita`：候选「是他/是她/使他/是它/使它」+ 提示条 `(240,618,1003,652)`，`hint_visible=on`，仍无徽标 → [`gui-15-no-badge-zh-candidates.png`](screenshots/gui-15-no-badge-zh-candidates.png)。
+5. 按左 Shift：正文原样落 **`shita`**，`mode=en; hint_visible=off`，可见 RimeHint **0**，无徽标、无提示条 → [`gui-16-no-badge-after-shift-raw-shita.png`](screenshots/gui-16-no-badge-after-shift-raw-shita.png)。测试最终行 `nihaohello worldshita` 与按键序列一致。
+6. Ctrl+S 保存后：窗口标题无星号、桌面空闲，`mode=zh; hint_visible=off`，可见 RimeHint **0** → [`gui-17-idle-no-overlay.png`](screenshots/gui-17-idle-no-overlay.png)；保存文本 4 行为 `是hello world你好拟好` / `测试` / `shitahello world你好zhongguo done还有` / `nihaohello worldshita`。
+
+**设置窗口与 API**（仓库 exe 实测）：
+
+- `hint.ps1 -Action settings` 打开 680×350 设置框，截屏 `gui-18` 显示新文案完整、无中/英模式选项；`PostMessage WM_CLOSE` 关闭后无可见窗口，状态正常。
+- 仓库 exe：`show/collapse/expand/toggle/hide/status` 全部返回新格式；空闲时 `hint_visible=off`、可见窗口 0。`hint.ps1 -Action show` 后等待仍不出现任何窗口；直接连管道 `mode on` → `err floating mode badge has been removed`。
+
+**最终安装（2026-12-27 01:18 本地，日志 [`install-no-overlay.log`](install-no-overlay.log)，其中本机用户名路径已脱敏为 `%APPDATA%` / `%LOCALAPPDATA%`）**：
+
+- 执行 `scripts/install.ps1 -SourceDir <固定的 rime-ice 1b6b7d8f 目录>`：备份 `%APPDATA%\Rime-Backups\rime-user-backup-20261227-011830.zip`（87,779,107 字节，含已安装的 rime-ice 文件）；保留 `translator/enable_user_dict: true`；`WeaselDeployer.exe /deploy` 退出码 0、1.1 s；校验输出确认 build 编译产物、rime_ice 方案、`Shift_L/Shift_R: commit_code`、4 条模糊音、四条候选键位、`lua_processor@*rime_mode` 均在位。
+- 安装后：`%LOCALAPPDATA%\RimeHint\RimeHint.exe`（25,600 字节，SHA 与仓库一致）运行，PID **48536**；`WeaselServer` 仍为 PID **23056** 未重启；`state.txt=expanded` 保留；`mode_indicator.txt` 不存在（安装器已删除）；HKCU Run `RimeHint` = `"%LOCALAPPDATA%\RimeHint\RimeHint.exe"`。
+- 安装版管道：`hint.ps1 -Action status` → `state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed`；空闲枚举可见 RimeHint 窗口 `[]`、可见 `WeaselPanel` `[]`；`show` 命令后 sleep 1.5s 再查仍 `hint_visible=off`；`hide` → `state=hidden; hint_visible=off`，`show` → `state=expanded; hint_visible=off`。直连管道 `mode on` → `err floating mode badge has been removed`；`hint.ps1 -Action mode-on` 被 PowerShell ValidateSet 拒绝（退出码非 0）。
+- 安装后的 RimeHint 是最终编译产物；`gui-15…18` 截自提交给它的同一份代码的前一次编译，之后只缩短了设置说明文字并重编译（行为代码未变），已用仓库/安装 exe SHA 相同及安装版管道状态交叉核对。
+
+### 11.4 边界与回滚
+
+- 只在 Windows 11 + Weasel 0.18.0、单显示器 150% DPI、记事本实测；Electron/Chromium 宿主（如 DSH 输入框）曾在开发中观察到候选窗出现时短暂显示提示且停止输入后自动隐藏，但未作新的逐应用截图矩阵。极端自绘输入框既无 `hwndCaret/hwndFocus` 又不在类白名单时，提示条可能不显示（不影响打字）；不会反向导致空闲误显示。
+- 托盘右键菜单逐项鼠标点击、设置窗口内「开机自动启动」写入失败 MessageBox 的视觉路径未逐项验收；开机自启写入由 `install.ps1`/`hint.ps1 -Action autostart-on/off/status` 负责并已回读 Run 值。
+- Rime 侧回滚用 `scripts/rollback.ps1 -BackupZip "$env:APPDATA\Rime-Backups\rime-user-backup-20261227-011830.zip"`；RimeHint 侧用 `hint.ps1 -Action autostart-off`、`-Action exit` 后删除 `%LOCALAPPDATA%\RimeHint`。旧版 `mode_indicator.txt` 已被删除，重装不会恢复浮标。

@@ -1,18 +1,16 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  小狼毫操作提示 / 中英模式徽标（RimeHint）的控制 API（PowerShell 包装）。
+  小狼毫操作提示（RimeHint）的控制 API（PowerShell 包装）。
 .DESCRIPTION
   通过本机命名管道 \\.\pipe\RimeHint_Control 与正在运行的 RimeHint.exe 通信，无需管理员权限。
   动作：
-    status    查询提示条状态与真实输入模式（中 / 英）
-    show      显示并展开操作提示条（短暂预览）
-    expand    展开操作提示条
-    collapse  收起为「操作提示」小条
-    hide      隐藏提示条（中/英模式徽标仍按设置显示）
+    status    查询提示条状态（提示只在候选窗可见时显示，空闲时没有任何浮层）
+    show      重新打开操作提示条（仅在输入时显示）
+    expand    展开操作提示条（仅在输入时显示）
+    collapse  收起为「操作提示」小条（仅在输入时显示）
+    hide      隐藏提示条（输入时也不再显示）
     toggle    显示 / 隐藏提示条
-    mode-on   打开中 / 英模式指示
-    mode-off  关闭中 / 英模式指示
     settings  打开「提示条设置」窗口
     exit      退出 RimeHint
     start     启动 RimeHint（若尚未运行）
@@ -29,11 +27,11 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action hide
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action mode-on
+  powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action hide
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet('status','show','expand','hide','collapse','toggle','mode-on','mode-off','settings','exit','start','restart','autostart-on','autostart-off','autostart-status')]
+  [ValidateSet('status','show','expand','hide','collapse','toggle','settings','exit','start','restart','autostart-on','autostart-off','autostart-status')]
   [string]$Action = 'status',
   [string]$Exe = ''
 )

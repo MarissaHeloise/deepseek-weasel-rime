@@ -1,0 +1,12 @@
+[备份] %APPDATA%\Rime-Backups\rime-user-backup-20261227-011830.zip
+[保留] rime_ice.custom.yaml 的输入习惯学习开关 translator/enable_user_dict: true
+[复制] 已写入 %APPDATA%\Rime（覆盖 default.custom.yaml、rime_ice.schema.yaml、rime_ice.custom.yaml 与 lua\rime_mode.lua；weasel.custom.yaml 外观与 *.userdb 未动）
+[部署] WeaselDeployer.exe /deploy 退出码=0 用时=1.1s
+[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_code、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode 均在位
+[提示条] 已注册开机自启 HKCU Run\RimeHint = "%LOCALAPPDATA%\RimeHint\RimeHint.exe"
+[提示条] state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed
+[提示条] 已移除旧版 mode_indicator.txt（中/英浮动徽标已取消）
+[提示条] 安装目录 %LOCALAPPDATA%\RimeHint；已有的 state.txt 保留不动；不输入时不显示任何浮层。
+[提示条] 控制命令：powershell -ExecutionPolicy Bypass -File ".\scripts\hint.ps1" -Action status
+[完成] 安装并部署成功。中 / 英切换用 Shift：组字中按 Shift 上屏原始字母并切英文，任务栏自带中/英显示；操作提示 API 见 scripts/hint.ps1；用户词典/学习开关见 scripts/userdict.ps1；回滚见 docs/REPORT.md 或 scripts/rollback.ps1。
+[回滚命令] powershell -ExecutionPolicy Bypass -File .\scripts\rollback.ps1 -BackupZip "%APPDATA%\Rime-Backups\rime-user-backup-20261227-011830.zip"

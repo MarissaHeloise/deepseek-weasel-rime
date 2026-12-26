@@ -97,6 +97,27 @@ namespace RimeHint
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct GUITHREADINFO
+        {
+            public int cbSize;
+            public uint flags;
+            public IntPtr hwndActive;
+            public IntPtr hwndFocus;
+            public IntPtr hwndCapture;
+            public IntPtr hwndMenuOwner;
+            public IntPtr hwndMoveSize;
+            public IntPtr hwndCaret;
+            public RECT rcCaret;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO lpgui);
 
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
@@ -361,94 +382,14 @@ namespace RimeHint
         }
     }
 
-    /// <summary>Small always-on-top chip that tells the user whether the next key will be Chinese or English.</summary>
-    class ModeBadgeForm : Form
-    {
-        public const int BadgeWidth = 50;
-        public const int BadgeHeight = 36;
-        private bool asciiMode;
-        private readonly Font font = new Font("Microsoft YaHei UI", 11f, FontStyle.Bold, GraphicsUnit.Point);
-
-        public ModeBadgeForm()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.Manual;
-            TopMost = true;
-            BackColor = Color.FromArgb(231, 243, 255);
-            Size = new Size(BadgeWidth, BadgeHeight);
-        }
-
-        protected override bool ShowWithoutActivation { get { return true; } }
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                CreateParams cp = base.CreateParams;
-                cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE
-                cp.ExStyle |= 0x00000080; // WS_EX_TOOLWINDOW
-                return cp;
-            }
-        }
-
-        public void SetAscii(bool a)
-        {
-            if (asciiMode == a) return;
-            asciiMode = a;
-            BackColor = asciiMode ? Color.FromArgb(255, 240, 224) : Color.FromArgb(231, 243, 255);
-            Invalidate();
-        }
-
-        public void PlaceAndShow(int x, int y)
-        {
-            bool wasVisible = Visible;
-            if (!wasVisible)
-            {
-                Bounds = new Rectangle(x, y, BadgeWidth, BadgeHeight);
-                Show();
-                Native.SetWindowPos(Handle, Native.HWND_NOTOPMOST, 0, 0, 0, 0,
-                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER | Native.SWP_SHOWWINDOW);
-            }
-            Native.SetWindowPos(Handle, Native.HWND_TOPMOST, x, y, BadgeWidth, BadgeHeight,
-                Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER | Native.SWP_SHOWWINDOW);
-        }
-
-        public void HideBadge()
-        {
-            if (Visible) Hide();
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle full = new Rectangle(0, 0, Width - 1, Height - 1);
-            Color fill = asciiMode ? Color.FromArgb(255, 240, 224) : Color.FromArgb(231, 243, 255);
-            Color border = asciiMode ? Color.FromArgb(232, 160, 84) : Color.FromArgb(118, 172, 228);
-            Color text = asciiMode ? Color.FromArgb(166, 73, 8) : Color.FromArgb(20, 92, 164);
-            using (GraphicsPath path = HintForm.Rounded(full, 9))
-            using (SolidBrush b = new SolidBrush(fill))
-            using (Pen p = new Pen(border, 1.6f))
-            {
-                g.FillPath(b, path);
-                g.DrawPath(p, path);
-            }
-            TextRenderer.DrawText(g, asciiMode ? "英" : "中", font, full, text,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-        }
-    }
-
     class SettingsForm : Form
     {
         private readonly RadioButton rbExpanded, rbCollapsed, rbHidden;
-        private readonly CheckBox cbMode, cbAuto;
+        private readonly CheckBox cbAuto;
         public string SelectedState;
-        public bool ModeIndicator;
         public bool AutoStart;
 
-        public SettingsForm(string currentState, bool modeIndicator, bool autoStart)
+        public SettingsForm(string currentState, bool autoStart)
         {
             Text = "小狼毫操作提示 · 设置";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -457,7 +398,7 @@ namespace RimeHint
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
             Font = new Font("Microsoft YaHei UI", 10f, FontStyle.Regular, GraphicsUnit.Point);
-            ClientSize = new Size(680, 410);
+            ClientSize = new Size(680, 350);
             TopMost = true;
 
             Label title = new Label();
@@ -482,25 +423,25 @@ namespace RimeHint
             else if (currentState == HintForm.StateHidden) rbHidden.Checked = true;
             else rbExpanded.Checked = true;
 
-            cbMode = new CheckBox();
-            cbMode.Text = "显示中 / 英输入模式指示（可选，默认关闭；任务栏图标已有中/英）";
-            cbMode.SetBounds(28, 222, 640, 34);
-            cbMode.Checked = modeIndicator;
-            Controls.Add(cbMode);
+            Label note = new Label();
+            note.Text = "只在正在输入（候选窗出现）时显示；无输入时不显示任何浮层。";
+            note.ForeColor = Color.FromArgb(90, 100, 112);
+            note.SetBounds(28, 205, 630, 30);
+            Controls.Add(note);
             cbAuto = new CheckBox();
             cbAuto.Text = "开机自动启动 RimeHint";
-            cbAuto.SetBounds(28, 268, 600, 34);
+            cbAuto.SetBounds(28, 245, 600, 34);
             cbAuto.Checked = autoStart;
             Controls.Add(cbAuto);
 
             Button ok = new Button();
             ok.Text = "确定";
-            ok.SetBounds(446, 342, 92, 38);
+            ok.SetBounds(446, 286, 92, 38);
             ok.DialogResult = DialogResult.OK;
             Controls.Add(ok);
             Button cancel = new Button();
             cancel.Text = "取消";
-            cancel.SetBounds(552, 342, 92, 38);
+            cancel.SetBounds(552, 286, 92, 38);
             cancel.DialogResult = DialogResult.Cancel;
             Controls.Add(cancel);
             AcceptButton = ok;
@@ -511,7 +452,6 @@ namespace RimeHint
                 if (DialogResult == DialogResult.OK)
                 {
                     SelectedState = rbCollapsed.Checked ? HintForm.StateCollapsed : (rbHidden.Checked ? HintForm.StateHidden : HintForm.StateExpanded);
-                    ModeIndicator = cbMode.Checked;
                     AutoStart = cbAuto.Checked;
                 }
             };
@@ -525,20 +465,14 @@ namespace RimeHint
         private const string ControlPipeName = "RimeHint_Control";
         private readonly System.Windows.Forms.Timer timer;
         private readonly HintForm form;
-        private readonly ModeBadgeForm badge;
         private readonly NotifyIcon icon;
         private readonly ContextMenuStrip menu;
         private readonly ToolStripMenuItem autoItem;
-        private readonly ToolStripMenuItem modeItem;
         private readonly ToolStripMenuItem showItem;
         private readonly EventWaitHandle showEvent;
         private readonly string initialCommand;
         private string state;
-        private DateTime previewUntil = DateTime.MinValue;
-        private bool hintShownThisComposition;
         private bool asciiMode;
-        private DateTime lastShiftToggle = DateTime.MinValue;
-        private bool modeIndicatorEnabled;
         private bool settingsOpen;
         private readonly string modeFilePath;
         private bool modeFileOk;
@@ -550,7 +484,6 @@ namespace RimeHint
             this.initialCommand = initialCommand;
             modeFilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rime", "ime_mode.txt");
             state = LoadState();
-            modeIndicatorEnabled = LoadModeIndicator();
             form = new HintForm();
             form.SetState(state);
             form.ExpandCollapseClicked += delegate
@@ -562,32 +495,23 @@ namespace RimeHint
                 SetState(HintForm.StateHidden, true);
             };
             form.ShowRequested += delegate { ShowAgain(); };
-            badge = new ModeBadgeForm();
-            badge.SetAscii(false);
             IntPtr forceHandle = form.Handle; // make the window reachable by the "show again" broadcast
 
             ToolStripMenuItem settingsItem = new ToolStripMenuItem("提示条设置...");
             settingsItem.Click += delegate { ShowSettings(); };
-            showItem = new ToolStripMenuItem("显示操作提示（输入时固定显示）");
+            showItem = new ToolStripMenuItem("显示操作提示（仅在输入时显示）");
             showItem.Font = new Font(showItem.Font, FontStyle.Bold);
-            showItem.Click += delegate { SetState(HintForm.StateExpanded, false); ShowPreviewForFeedback(); };
-            ToolStripMenuItem collapseItem = new ToolStripMenuItem("收起为小条");
-            collapseItem.Click += delegate { SetState(HintForm.StateCollapsed, false); ShowPreviewForFeedback(); };
+            showItem.Click += delegate { SetState(HintForm.StateExpanded, false); };
+            ToolStripMenuItem collapseItem = new ToolStripMenuItem("收起为小条（输入时显示）");
+            collapseItem.Click += delegate { SetState(HintForm.StateCollapsed, false); };
             ToolStripMenuItem hideItem = new ToolStripMenuItem("隐藏提示条");
             hideItem.Click += delegate { SetState(HintForm.StateHidden, false); };
-            modeItem = new ToolStripMenuItem("显示中 / 英输入模式指示");
-            modeItem.Click += delegate
-            {
-                modeIndicatorEnabled = !modeIndicatorEnabled;
-                SaveModeIndicator(modeIndicatorEnabled);
-                TickNow();
-            };
             autoItem = new ToolStripMenuItem("开机自动启动");
             autoItem.Click += delegate
             {
                 bool want = !IsAutoStart();
                 try { SetAutoStart(want); }
-                catch (Exception ex) { icon.ShowBalloonTip(2500, "小狼毫操作提示", "设置开机启动失败：" + ex.Message, ToolTipIcon.Warning); }
+                catch (Exception ex) { MessageBox.Show("设置开机启动失败：" + ex.Message, "小狼毫操作提示", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             };
             ToolStripMenuItem exitItem = new ToolStripMenuItem("退出");
             exitItem.Click += delegate { ExitApp(); };
@@ -598,14 +522,12 @@ namespace RimeHint
             menu.Items.Add(collapseItem);
             menu.Items.Add(hideItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(modeItem);
             menu.Items.Add(autoItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(exitItem);
             menu.Opening += delegate
             {
                 autoItem.Checked = IsAutoStart();
-                modeItem.Checked = modeIndicatorEnabled;
                 showItem.Checked = state != HintForm.StateHidden;
             };
 
@@ -619,7 +541,6 @@ namespace RimeHint
                 if (e.Button == MouseButtons.Left)
                 {
                     SetState(HintForm.StateExpanded, false);
-                    icon.ShowBalloonTip(1800, "小狼毫操作提示", "已开启。输入时提示条会固定显示在候选窗下方；右键此图标可进入「提示条设置」，或切换中 / 英输入模式指示。", ToolTipIcon.Info);
                 }
             };
 
@@ -653,17 +574,11 @@ namespace RimeHint
         private void ShowAgain()
         {
             SetState(HintForm.StateExpanded, false);
-            ShowPreviewForFeedback();
         }
 
         private static string StateFile
         {
             get { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "state.txt"); }
-        }
-
-        private static string ModeFile
-        {
-            get { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "mode_indicator.txt"); }
         }
 
         private static string LoadState()
@@ -706,26 +621,6 @@ namespace RimeHint
             }
         }
 
-        private static bool LoadModeIndicator()
-        {
-            try
-            {
-                if (File.Exists(ModeFile))
-                {
-                    string s = File.ReadAllText(ModeFile).Trim().ToLowerInvariant();
-                    if (s == "on" || s == "1" || s == "true") return true;
-                }
-            }
-            catch { }
-            // 任务栏/语言栏本身会显示中/英；浮动徽标改为可选，默认不显示。
-            return false;
-        }
-
-        private static void SaveModeIndicator(bool on)
-        {
-            try { File.WriteAllText(ModeFile, on ? "on\r\n" : "off\r\n"); } catch { }
-        }
-
         private static bool IsAutoStart()
         {
             try
@@ -749,63 +644,12 @@ namespace RimeHint
             }
         }
 
-        private void SetState(string newState, bool balloonWhenHidden)
+        private void SetState(string newState, bool unused)
         {
             state = newState;
             SaveState(state);
             form.SetState(state);
             TickNow();
-            if (state == HintForm.StateHidden)
-            {
-                if (balloonWhenHidden)
-                    icon.ShowBalloonTip(2400, "小狼毫操作提示", "提示条已隐藏。右键托盘里的提示图标 →「显示操作提示」，或用「提示条设置」/ hint.ps1 -Action show 重新打开；中 / 英模式指示仍会显示。", ToolTipIcon.Info);
-            }
-        }
-
-        private void ShowPreviewForFeedback()
-        {
-            previewUntil = DateTime.Now.AddSeconds(2.5);
-            TickNow();
-        }
-
-        private void UpdateBadge(bool panelVisible, Rectangle pr)
-        {
-            if (!modeIndicatorEnabled || settingsOpen)
-            {
-                badge.HideBadge();
-                return;
-            }
-            badge.SetAscii(asciiMode);
-
-            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-            Rectangle anchor = wa;
-            IntPtr fg = Native.GetForegroundWindow();
-            Native.RECT fr;
-            if (fg != IntPtr.Zero && Native.GetWindowRect(fg, out fr))
-            {
-                Rectangle wr = Rectangle.FromLTRB(fr.Left, fr.Top, fr.Right, fr.Bottom);
-                if (wr.Width >= 260 && wr.Height >= 180)
-                {
-                    anchor = wr;
-                    wa = Screen.FromRectangle(wr).WorkingArea;
-                }
-            }
-            int x = anchor.Right - ModeBadgeForm.BadgeWidth - 18;
-            int y = anchor.Bottom - ModeBadgeForm.BadgeHeight - 22;
-            if (panelVisible && !pr.IsEmpty)
-            {
-                int px = pr.Right + 8;
-                if (px + ModeBadgeForm.BadgeWidth <= wa.Right - 6)
-                {
-                    x = px;
-                    y = pr.Top;
-                }
-            }
-            if (x + ModeBadgeForm.BadgeWidth > wa.Right - 4) x = wa.Right - ModeBadgeForm.BadgeWidth - 4;
-            if (x < wa.Left + 4) x = wa.Left + 4;
-            if (y + ModeBadgeForm.BadgeHeight > wa.Bottom - 4) y = wa.Bottom - ModeBadgeForm.BadgeHeight - 4;
-            if (y < wa.Top + 4) y = wa.Top + 4;
-            badge.PlaceAndShow(x, y);
         }
 
         // Weasel 内部的 ascii_mode 由 rime_mode.lua 实时写到 %APPDATA%\Rime\ime_mode.txt。
@@ -825,10 +669,40 @@ namespace RimeHint
                 if (en != asciiMode)
                 {
                     asciiMode = en;
-                    lastShiftToggle = DateTime.Now;
                 }
             }
             catch { }
+        }
+
+        // The hint is only allowed while Weasel shows its candidate window for an actual
+        // composition. It never shows a preview, balloon or badge on the idle desktop.
+        private static bool IsEditableForeground()
+        {
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+            uint pid;
+            uint tid = Native.GetWindowThreadProcessId(fg, out pid);
+            Native.GUITHREADINFO gti = new Native.GUITHREADINFO();
+            gti.cbSize = Marshal.SizeOf(typeof(Native.GUITHREADINFO));
+            if (tid != 0 && Native.GetGUIThreadInfo(tid, ref gti))
+            {
+                if (gti.hwndCaret != IntPtr.Zero || (gti.flags & 0x0001u) != 0 || gti.hwndFocus != IntPtr.Zero) return true;
+            }
+            StringBuilder sb = new StringBuilder(256);
+            Native.GetClassName(fg, sb, sb.Capacity);
+            string cls = sb.ToString();
+            string[] hosts = new string[]
+            {
+                "Chrome_WidgetWin", "MozillaWindowClass", "Windows.UI.Core.CoreWindow", "ApplicationFrameWindow",
+                "CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass", "WindowsForms10.", "HwndWrapper", "OpusApp",
+                "XLMAIN", "PPNTP", "PowerPnt", "Scintilla", "RichEditD2DPT", "RICHEDIT50W", "SunAwtFrame", "SunAwtDialog",
+                "Qt5QWindow", "Qt6QWindow", "WwG", "gdkWindowToplevel"
+            };
+            foreach (string h in hosts)
+            {
+                if (cls.StartsWith(h, StringComparison.Ordinal)) return true;
+            }
+            return false;
         }
 
         private void TickNow()
@@ -846,15 +720,8 @@ namespace RimeHint
                 if (hasPanelRect) pr = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
             }
 
-            UpdateBadge(panelVisible, pr);
-
-            if (state == HintForm.StateHidden)
-            {
-                if (form.Visible) form.Hide();
-                hintShownThisComposition = false;
-                return;
-            }
-            if (panelVisible && hasPanelRect)
+            bool showHint = panelVisible && hasPanelRect && !settingsOpen && state != HintForm.StateHidden && IsEditableForeground();
+            if (showHint)
             {
                 Rectangle wa = Screen.FromRectangle(pr).WorkingArea;
                 int w = form.Width, h = form.Height;
@@ -865,22 +732,6 @@ namespace RimeHint
                 if (y + h > wa.Bottom - 8) y = pr.Top - h - 6;
                 if (y < wa.Top + 8) y = wa.Top + 8;
                 form.MoveAndShow(x, y, w, h);
-                previewUntil = DateTime.MinValue;
-                hintShownThisComposition = true;
-                return;
-            }
-            if (hintShownThisComposition)
-            {
-                // The candidate window closed (composition committed or cancelled).
-                hintShownThisComposition = false;
-                if (form.Visible) form.Hide();
-            }
-            if (DateTime.Now < previewUntil)
-            {
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-                int x = wa.Right - form.Width - 24;
-                int y = wa.Bottom - form.Height - 24;
-                form.MoveAndShow(x, y, form.Width, form.Height);
             }
             else if (form.Visible)
             {
@@ -894,16 +745,14 @@ namespace RimeHint
             settingsOpen = true;
             try
             {
-                using (SettingsForm dlg = new SettingsForm(state, modeIndicatorEnabled, IsAutoStart()))
+                using (SettingsForm dlg = new SettingsForm(state, IsAutoStart()))
                 {
                     if (dlg.ShowDialog() == DialogResult.OK)
                     {
-                        modeIndicatorEnabled = dlg.ModeIndicator;
-                        SaveModeIndicator(modeIndicatorEnabled);
                         try { SetAutoStart(dlg.AutoStart); }
                         catch (Exception ex)
                         {
-                            icon.ShowBalloonTip(3200, "小狼毫操作提示", "写开机启动项失败：" + ex.Message + "。可改用 hint.ps1 -Action autostart-on（或重新运行 install.ps1）。", ToolTipIcon.Warning);
+                            MessageBox.Show("写开机启动项失败：" + ex.Message + "\n可运行 install.ps1 重新注册开机启动，或使用 hint.ps1 -Action autostart-on。", "小狼毫操作提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         }
                         SetState(dlg.SelectedState, false);
                     }
@@ -923,14 +772,12 @@ namespace RimeHint
             if (cmd == "show" || cmd == "expand" || cmd == "open")
             {
                 SetState(HintForm.StateExpanded, false);
-                ShowPreviewForFeedback();
-                return "ok expanded";
+                return "ok expanded (visible only while typing)";
             }
             if (cmd == "collapse")
             {
                 SetState(HintForm.StateCollapsed, false);
-                ShowPreviewForFeedback();
-                return "ok collapsed";
+                return "ok collapsed (visible only while typing)";
             }
             if (cmd == "hide" || cmd == "close")
             {
@@ -942,25 +789,18 @@ namespace RimeHint
                 if (state == HintForm.StateHidden)
                 {
                     SetState(HintForm.StateExpanded, false);
-                    ShowPreviewForFeedback();
-                    return "ok expanded";
+                    return "ok expanded (visible only while typing)";
                 }
                 SetState(HintForm.StateHidden, false);
                 return "ok hidden";
             }
             if (cmd == "mode on" || cmd == "mode-on")
             {
-                modeIndicatorEnabled = true;
-                SaveModeIndicator(true);
-                TickNow();
-                return "ok mode_indicator=on";
+                return "err floating mode badge has been removed";
             }
             if (cmd == "mode off" || cmd == "mode-off")
             {
-                modeIndicatorEnabled = false;
-                SaveModeIndicator(false);
-                TickNow();
-                return "ok mode_indicator=off";
+                return "err floating mode badge has been removed";
             }
             if (cmd == "settings" || cmd == "config")
             {
@@ -975,8 +815,8 @@ namespace RimeHint
             if (cmd == "status" || cmd == "state" || cmd == "")
             {
                 PollRimeMode();
-                return string.Format("state={0}; mode={1}; mode_indicator={2}; mode_source={3}",
-                    state, asciiMode ? "en" : "zh", modeIndicatorEnabled ? "on" : "off", modeFileOk ? "rime" : "missing");
+                return string.Format("state={0}; mode={1}; mode_source={2}; hint_visible={3}; badge=removed",
+                    state, asciiMode ? "en" : "zh", modeFileOk ? "rime" : "missing", form.Visible ? "on" : "off");
             }
             return "err unknown command: " + cmd;
         }
@@ -1010,7 +850,6 @@ namespace RimeHint
         private void ExitApp()
         {
             timer.Stop();
-            try { badge.HideBadge(); badge.Close(); badge.Dispose(); } catch { }
             try { icon.Visible = false; icon.Dispose(); } catch { }
             try { form.Close(); form.Dispose(); } catch { }
             ExitThread();

@@ -77,7 +77,7 @@
 
 第一轮用 76 条候选集解决了「选词准不准」，但第二轮你提出的三点都不在 top1 分数里：候选键位不熟、按 Shift 后不知道现在是中文还是英文（只能再按一次试）、找不到控制操作提示的入口。这轮把方法从「候选命中率」扩展到**可观察的交互状态**。
 
-> **历史说明**：本轮落地的 `commit_text`（组字按 Shift 先提交中文）与默认显示中/英浮标，随后被用户反馈修订为 `commit_code`（原样上屏字母）与浮标默认关闭；§9 保留当时的过程与证据，最新状态与新增的用户词典测试见 §10。
+> **历史说明**：本轮落地的 `commit_text`（组字按 Shift 先提交中文）与默认显示中/英浮标，随后被用户反馈修订为 `commit_code`（原样上屏字母）、浮标默认关闭，最终在 §11 **彻底删除浮标与所有空闲浮层**；§9 保留当时的过程与证据，最新状态见 §11。
 
 ### 9.1 需求 → 判据（每条抱怨先写成可检验的断言）
 
@@ -112,7 +112,9 @@
 - 托盘右键菜单逐项鼠标点击、设置窗口中「开机自启」写入失败气泡只做了代码级/部分验证。
 - 徽标和提示条是新增辅助程序，不是 Weasel 内置设置面板；若以后要并入小狼毫官方设置，需要给 Weasel 提交上游改动并重编译，本轮刻意没有动 C++ 源码。
 
-## 10. 第三轮回馈修订：先按用户语义校正判据，再晋级（2026-12-27 稍晚）
+## 10. 第三轮回馈修订：先按用户语义校正判据，再晋级（2026-12-27 稍晚，历史过程）
+
+> **历史说明**：本节的 `commit_code` 与用户词典/学习开关测试仍有效；但 10.1 表中“浮标默认关闭、`mode-on` 可重开”的结论已被第四轮实际使用反馈推翻并在 §11 删除——**默认关闭不等于没有浮层**：旧版的托盘/设置预览、托盘气泡与可选模式徽标仍会挡字。最新状态与验收见 §11。
 
 §9 的闸门全绿，但你实际一用就指出两个问题：① 组字 `shita` 时按 Shift 上屏了中文「是他」，而你要的是**原样输出 `shita`、随后全部按英文直出**；② Windows 任务栏输入法图标本来就有中/英标示，不需要额外的浮动徽标；另外问词库/输入习惯学习是否已配好。这轮补上了「验收判据错了，补测试也测不出来」这一课。
 
@@ -158,3 +160,36 @@
 - **默认值也是行为**：`mode_indicator.txt` 只是 live 状态；新安装目录没有该文件时必须验证默认值。改完源码要重编译、安装后用管道/文件回读，而不是只看设置里取消勾选。
 - **测试状态与真实使用分开**：UI 自动化只能作为冒烟，不能替代隔离断言；受控自动化会话里曾出现窗口遮挡/前台变化（截图抓到别的窗口），该次数值未计为证据，报告中只引用有窗名、前台、状态回读或保存文件互证的记录；不把巧合当验证。
 - **管理工具先分清语义**：`export/import` 是文本合并，`restore` 也是合并；安装器备份排除被锁的 userdb。文档必须明确「怎么备份」「怎么合并」「怎么真正回滚」，避免用户把 restore 当回滚。
+
+## 11. 第四轮实际使用反馈：不需要的 UI 要删除，不能只“默认关闭”；显示闸门对齐真实输入态（2026-12-27 最终状态）
+
+§10 把中/英浮标改成默认关闭，但用户实际使用时仍看到中文浮标与提示在无输入框时挡字。根因是旧版仍保留 `ModeBadgeForm`，且托盘左键/设置/show 等会触发右下角 2.5 秒预览、写入失败会弹托盘气泡；只改默认值无法让这些显示路径消失。这轮把方法补成：**否定的体验需求（不要某类提示/图标）要验证所有显示路径都被删除或关闭，而不是只验证默认值。**
+
+### 11.1 反馈 → 验收判据
+
+| 反馈 | 根因/取舍 | 改动 | 可测判据 |
+|---|---|---|---|
+| 任务栏已有中/英标注，切换 Shift 时仍看到“中”浮标；不需要额外浮标 | 旧版保留 `ModeBadgeForm` 与 `mode_indicator.txt`；默认关闭只是隐藏，不是删除 | 删除 `ModeBadgeForm`、设置选项、模式菜单项、`mode on/off` API；`install.ps1` 删除遗留 `mode_indicator.txt`；`rime_mode.lua` 仅保留为只读状态源 | `status` 含 `badge=removed`；管道 `mode on` 返回 `err floating mode badge has been removed`；`hint.ps1 -Action mode-on` 非法（退出码非 0）；安装目录无 `mode_indicator.txt` |
+| 没有输入框的时候不要有图标和提示，会挡住屏幕文字 | 旧版 `ShowPreviewForFeedback()` 在无候选窗时右下角预览 2.5 秒；托盘 `ShowBalloonTip` 也会弹出 | 删除所有 preview 分支与气泡；提示条只允许在候选窗可见 + 可编辑前台（GTI caret/focus 或宿主类白名单）时 `MoveAndShow`，否则立即 `Hide`；托盘左键/show 只改保存状态 | 空闲时 `hint_visible=off` 且顶层可见 RimeHint 窗口数=0；执行 `show` 后 1.5 秒仍为 0；输入 `nihao`/`shita` 有候选时仅出现 HintForm 一个窗口（不含徽标）；按 Shift/空格上屏后立即 0 个可见 RimeHint 窗口；无候选窗时无任何屏幕坐标的浮窗 |
+| 设置也应反映新行为 | 旧设置窗含无用的模式复选框与旧说明 | SettingsForm 改为三选一 + 开机自启；说明“只在正在输入（候选窗出现）时显示；无输入时不显示任何浮层。” | 截图 `gui-18` 文案完整且无模式选项；`settings` 打开/关闭不抢输入法的候选显示 |
+
+### 11.2 实现与实测（证据链）
+
+- **实现**：[`../hint/RimeHint.cs`](../hint/RimeHint.cs) `TickNow()` 的唯一显示条件是 `panelVisible && hasPanelRect && !settingsOpen && state != Hidden && IsEditableForeground()`；`IsEditableForeground()` 通过 `GetGUIThreadInfo` 的 caret/focus 或宿主类白名单判断（Electron/Chromium 等 GTI 无 caret 的宿主用类名兜底）。因为小狼毫的 `WeaselPanel` 本身只在实际组字时出现，这个闸门直接绑定真实输入态，不再靠键盘钩子或猜测。
+- **真实记事本状态/窗口枚举 + 截图**（日志 [`no-overlay-gui6.log`](no-overlay-gui6.log)）：
+  - 空闲：`mode_source=rime; hint_visible=off; badge=removed`，可见 RimeHint=0。
+  - 输入 `nihao`：`mode=zh`，`hint_visible=on`，可见 RimeHint=1 `[(63,643,826,677)]`（HintForm 763×34），无徽标；
+  - 按左 Shift：正文落 `nihao`（非「你好」），`mode=en`，`hint_visible=off`，可见 RimeHint=0；后续 `hello world` 直出，仍为 0；
+  - 切回中文输入 `shita`：候选 + 提示条 `[(240,618,1003,652)]`，无徽标 → [`gui-15`](screenshots/gui-15-no-badge-zh-candidates.png)；
+  - 再按 Shift：正文原样落 `shita`，`mode=en; hint_visible=off`，可见 RimeHint=0 → [`gui-16`](screenshots/gui-16-no-badge-after-shift-raw-shita.png)；
+  - 保存后空闲：窗口标题无修改星号，`mode=zh; hint_visible=off`，可见 RimeHint=0 → [`gui-17`](screenshots/gui-17-idle-no-overlay.png)。
+- **API 与设置**：`status` 返回 `state=...; mode=...; mode_source=...; hint_visible=on|off; badge=removed`；空闲 `hint_visible=off` 精确反映窗口不可见；`show` 命令只改状态，无预览；直连管道 `mode on` 返回移除错误；设置窗口 680×350 仅提示条三选一 + 开机自启，最终截图 [`gui-18`](screenshots/gui-18-settings-no-mode-toggle.png)。（首次截图曾发现说明文案尾部被裁切，缩短文案重编译后再验收；被裁切的中间图不纳入交付。）
+- **最终完整重装**（[`install-no-overlay.log`](install-no-overlay.log)，提交前的同一份脚本与 exe）：备份 `rime-user-backup-20261227-011830.zip`；`WeaselDeployer /deploy` 退出码 0（1.1 s），全部 Rime 校验通过；RimeHint 25,600 字节安装到 `%LOCALAPPDATA%\RimeHint`（SHA-256 与仓库 exe 同为 `46248c6f8130efdfe6017401cfc23973b27ad9bb786486ba97007399b1a33d3a`），`state.txt=expanded` 保留，`mode_indicator.txt` 删除，HKCU Run `RimeHint` 指向安装版（PID 48536 运行），`WeaselServer` 仍为 PID 23056 未重启。安装后空闲 `show` → sleep 1.5s → `hint_visible=off`、可见 RimeHint=0；`hide` → `state=hidden`，`show` → `state=expanded; hint_visible=off`；`hint.ps1 -Action mode-on` 被拒绝，管道 `mode on` → `err floating mode badge has been removed`。
+
+### 11.3 方法教训与边界
+
+- **“默认关闭”不是“没有”**：对否定性需求，单元测试要断言窗口类/显示路径不存在，集成验收要枚举真实顶层窗口并检查坐标、可见性，状态文件只能作辅证。
+- **模拟状态不等于真实可见**：`state=expanded` 是保存的偏好，不代表当前有浮窗；必须同时报告 `hint_visible` 并从 OS 枚举可见窗口，避免把“状态已展开”误当“屏幕上有东西”。
+- **前台/输入框判定必须基于引擎与系统真实值**：`WeaselPanel` 可见 + GTI caret/focus（对无 caret 的 Electron 等用类白名单）比键盘钩子/轮询键状态可靠；本项目早先尝试全局钩子在受控会话读不到注入键，最终未采用。
+- **测试证据要互证且清理历史残留**：交付只用无旧徽标的 `gui-15…18` 与最终日志；`gui-08…14` 明确标为历史可选功能，旧 `mode_indicator.txt` 由安装器清理。截图曾遇到其它窗口遮挡/裁切，均重拍后才入库。
+- **限制**：单显示器 150% DPI、Weasel 0.18.0 + 记事本实测；托盘右键各菜单项逐项点击、设置窗内自启失败 MessageBox、浏览器/Office/终端等全面板矩阵未逐项验证；极端自绘输入框若既无 GTI caret/focus 又不在类白名单，提示条可能不显示，但不会在空闲时误显示。详见 [REPORT.md](REPORT.md) 第十一节。

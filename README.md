@@ -8,19 +8,19 @@
 
 一句话：**在小狼毫 0.18.0 上，用雾凇拼音替换朙月拼音，开启 4 条核心模糊音；左右 Shift 改成「组字中按一下，把已敲的字母原样上屏（`shita` → `shita`，不选中文候选）并切到英文保持」；再加上搜狗式候选键位、可收起/隐藏/API 控制的按键提示条，以及默认开启的用户词频学习与可导出的个人词库。** 在 76 条自建输入评测里，首候选命中从 **81.58% → 98.68%**，首屏命中从 **81.58% → 100%**。
 
-### 2026-12-27 最新：Shift 原样上屏已敲字母、可关掉的中/英浮标、用户词典管理
+### 2026-12-27 最新：Shift 原样上屏已敲字母、彻底无浮动徽标/空闲浮层、用户词典管理
 
-| 中文组字 `shita`：候选第一是「是他」 | 按一下左 Shift：正文原样变成 `shita`，并已切英文 | 接着打英文 `hello world` 直接上屏 |
+| 中文组字 `shita`：候选第一是「是他」；仅候选窗下方的操作提示条 | 按 Shift：正文原样落 `shita` 并切英文；提示条与任何浮层都不显示 | 保存并空闲：无中/英图标、无提示、不遮挡文字 |
 |---|---|---|
-| ![中文组字 shita 候选](docs/screenshots/gui-11-commitcode-zh-shita.png) | ![按 Shift 后原样上屏 shita 且切英文](docs/screenshots/gui-12-commitcode-after-shift-shita.png) | ![英文直出](docs/screenshots/gui-13-commitcode-english-direct.png) |
+| ![中文组字 shita 候选与提示条，无中英浮标](docs/screenshots/gui-15-no-badge-zh-candidates.png) | ![按 Shift 后原样上屏 shita，无任何浮层](docs/screenshots/gui-16-no-badge-after-shift-raw-shita.png) | ![保存后空闲，无浮层](docs/screenshots/gui-17-idle-no-overlay.png) |
 
-右 Shift 的行为相同：`zhongguo` 组字中按右 Shift → 原样上屏 `zhongguo` 并切英文（见 [`gui-14-commitcode-right-shift-zhongguo.png`](docs/screenshots/gui-14-commitcode-right-shift-zhongguo.png)）。这组截图是在真实记事本中驱动**安装版**的实机截屏；当时右下角的橙色「英」浮标还是开启状态。**最新版已按反馈把浮动中/英徽标默认关闭**（Windows 托盘/任务栏输入法图标本身已标注中英），所以日常使用不会再在候选窗或窗口角落看到它；截图里的小徽标仅是当时可见的可选功能记录。
+**最新行为（按 2026-12-27 的实际使用反馈收敛）**：
 
-2026-12-27 还新增：
-
-- **操作提示条**：贴在候选窗下方的 `Tab / Shift+Tab / 空格 / Ctrl+C / Ctrl+A` 提示，可展开、收起、隐藏；托盘菜单、设置窗口、命名管道 API 均可控制。
-- **可选的中 / 英模式浮标（默认关闭）**：由 Rime Lua 观测引擎真实 `ascii_mode`；需要时可 `hint.ps1 -Action mode-on` 或在设置勾选开启。历史截图：[中文候选时的可选浮标与提示条](docs/screenshots/gui-08-hint-and-mode-zh.png)、[可选橙色英浮标](docs/screenshots/gui-09-mode-en.png)、[设置窗口](docs/screenshots/gui-10-settings.png)（旧版文案，最新设置见下文说明）。
-- **用户习惯学习与词库配置**：新方案 `rime_ice` 默认记录选字词频；新增 [`scripts/userdict.ps1`](scripts/userdict.ps1) 提供状态、导出、备份、合并导入、关/开学习与整库快照。详见[用户词典与输入习惯](#用户词典与输入习惯)。
+- **没有任何中 / 英浮动徽标**：任务栏输入法图标本身已标中/英，所以 RimeHint 已把上一版的可选模式徽标连同设置项、`mode-on/off` API 一起彻底删除，不是仅默认关闭。旧截图 `gui-08`/`gui-09`/`gui-10` 和 `gui-11…14` 里的蓝「中」/橙「英」小徽标只是历史记录，**不再出现在当前版本**。
+- **无输入时零浮层**：删除了右下角“预览 2.5 秒”和托盘气泡；操作提示条只在 **编辑器里有焦点且小狼毫候选窗（真实正在组字）可见** 时贴到候选窗下方。按空格/选词/按 Shift 上屏或取消组字后立即隐藏；读文章、看网页、空闲桌面不会看到 RimeHint 的任何图标、气泡或提示。只读的 Lua 状态文件不再驱动任何 UI。
+- **右键托盘图标**仍可打开设置、展开/收起/隐藏提示、切换开机自启或退出；它是“需要配置/重新打开”时的入口，不会自行弹窗或显示预览。
+- **用户习惯学习与词库配置**：`rime_ice` 自动学习选字词频/自造词（`rime_ice.userdb`）；[`scripts/userdict.ps1`](scripts/userdict.ps1) 提供状态、导出、备份、合并导入、开关学习和整库快照（见[用户词典与输入习惯](#用户词典与输入习惯)）。
+- 右 Shift 与左 Shift 相同：组字 `shita` 或 `zhongguo` 时按任意 Shift → 原样上屏已敲字母并切英文，继续打 `hello world` 直出。
 
 ### 2026-12-26 首版实测截图（候选与 Shift）
 
@@ -44,7 +44,7 @@
 | 左右 Shift（2026-12-27 起） | 左 Shift `inline_ascii`：组字中是临时英文，上屏后弹回中文；右 Shift 是 `commit_text` | 左右 Shift 都是 `commit_code`：组字中把已敲字母**原样上屏**（`shita` → `shita`，不选中文、不加空格）并切英文且保持；空闲时按一下切中/英 |
 | 候选键位（2026-12-27 起） | 数字键选词、`- / =` 或 `, / .` 翻页，`Tab` 用作拼音辅助输入 | 5 个候选一页；`Tab` 高亮下一项、`Shift+Tab` 上一项、`空格` 确认当前高亮；`Ctrl+C` 下一页、`Ctrl+A` 上一页（只在候选菜单打开时生效） |
 | 操作提示条（2026-12-27 起） | 无 | 轻量 `.NET` 小工具 `RimeHint.exe`：候选窗下方按键说明，可收起为「操作提示」小条、可隐藏、托盘/设置/API 可重新打开或指定状态；**不改 Weasel 源码** |
-| 中 / 英模式浮标（2026-12-27 起） | 只能看候选窗或猜 | **可选，默认关闭**（Windows 任务栏输入法图标本身有中/英标注）。开启后为蓝框「中」/ 橙框「英」浮标，由 Rime Lua 读**引擎真实 `ascii_mode`** 发布，不靠键盘钩子猜 |
+| 中 / 英指示 | 看任务栏输入法图标或候选窗 | **不加任何浮动徽标**：Windows 任务栏输入法图标本身已有中/英标注；RimeHint 不显示额外图标/窗口角落徽标/空闲预览 |
 | 输入习惯与词库（2026-12-27 起） | 朙月拼音个人词频存在旧的 `luna_pinyin.userdb` | 雾凇方案默认开启 `translator/enable_user_dict: true`，选字/词频记入 `rime_ice.userdb`；新增 [`scripts/userdict.ps1`](scripts/userdict.ps1) 管理状态、导出 TSV、备份、合并导入、开关学习 |
 
 覆盖三个 Rime 用户配置文件（[`config/default.custom.yaml`](config/default.custom.yaml)、[`config/rime_ice.schema.yaml`](config/rime_ice.schema.yaml)、[`config/rime_ice.custom.yaml`](config/rime_ice.custom.yaml)）与一个只读观测器 [`config/lua/rime_mode.lua`](config/lua/rime_mode.lua)，并复制雾凇拼音的词典和配套文件；另外安装独立的 [`hint/bin/RimeHint.exe`](hint/bin/RimeHint.exe)。**没有改 Weasel / librime 的源码，也没有改 `weasel.custom.yaml`（外观保持原样）。**
@@ -56,7 +56,7 @@
 - 这个行为是 2026-12-27 根据反馈从早先的 `commit_text`（先提交中文候选，如 `shita` → 「是他」）改过来的：`commit_text` 不符合「按 Shift 后全部默认输入字母」的预期，所以换成 librime 原生 `commit_code`；旧截图 `gui-02` 等保留为历史。
 - 长按 Shift ≥ 500ms 不会切换（librime 只把 500ms 内的短按算作切换）；这是引擎自带行为，实测 650ms 长按不误触。
 
-## 2026-12-27 体验升级：搜狗式键位、操作提示条、可选模式浮标、用户词典
+## 2026-12-27 体验升级：搜狗式键位、只在输入时出现的操作提示条、用户词典
 
 ### 搜狗式候选键位
 
@@ -76,33 +76,28 @@
 
 [`hint/RimeHint.cs`](hint/RimeHint.cs) 是一个无第三方依赖的 C# WinForms 小程序（.NET Framework 4.x 自带编译器即可编译），已编译为 [`hint/bin/RimeHint.exe`](hint/bin/RimeHint.exe)：
 
-- **展开**：候选窗（WeaselPanel）出现时贴在其下方，内容为 `Tab / Shift+Tab 移动高亮 · 空格 确认 · Ctrl+C 下一页 · Ctrl+A 上一页`，右侧有「收起」「隐藏」按钮。候选窗移动时跟随；超出屏幕时自动夹回工作区；候选窗上方空间不够则显示在候选窗上方。
-- **收起**：缩成一条只写「操作提示」的小条，带「展开」「隐藏」按钮。
+- **显示闸门（唯一）**：仅当小狼毫候选窗 `WeaselPanel` 可见 **并且** 存在可编辑输入焦点时显示。RimeHint 通过 `GetGUIThreadInfo` 检查前台线程的 caret/focus，遇到 Electron/Chromium（如 DSH、VS Code）、Firefox、Office、终端、记事本、Java/Qt 等自绘光标宿主再用窗口类白名单兜底；单纯的“窗口在前台”不足以显示。
+- **展开**：候选窗出现时贴在其下方 6px，内容为 `Tab / Shift+Tab 移动高亮 · 空格 确认 · Ctrl+C 下一页 · Ctrl+A 上一页`，右侧有「收起」「隐藏」按钮。候选窗移动时跟随；超出屏幕时自动夹回工作区；下方放不下则显示在候选窗上方。
+- **收起**：缩成一条只写「操作提示」的小条，带「展开」「隐藏」按钮；同样只在输入时出现。
 - **隐藏**：候选时不再显示提示条；可以从托盘图标左键单击、托盘右键菜单、设置窗口或 API 重新打开。
-- **预览**：没有候选窗时用托盘「显示操作提示」或 `hint.ps1 -Action show` 会在屏幕右下角预览约 2.5 秒。
+- **没有空闲预览、没有气泡、没有中/英浮标**：`show`/`expand`/`toggle` 只改状态，绝不会在没有候选窗时把提示条或预览弹到屏幕上；`hint.ps1 -Action show` 之后若你不在输入，`status` 仍返回 `hint_visible=off`。设置说明明确写着“只在正在输入（候选窗出现）时显示；无输入时不显示任何浮层”。
 - **不抢焦点**：窗口带 `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`，点击按钮不会夺走编辑器的前台焦点。
-- **状态持久化**：`state.txt`（`expanded` / `collapsed` / `hidden`）和可选开关 `mode_indicator.txt`（`on` / `off`）保存在 **exe 同目录**（安装版即 `%LOCALAPPDATA%\RimeHint\`）；这两个文件属于运行期状态，不提交到仓库。
-- **托盘菜单**（右键图标）：显示操作提示（输入时固定显示）、收起为小条、隐藏提示条、提示条设置…、显示中 / 英输入模式指示（可选，默认不勾选）、开机自动启动（复选）、退出。左键单击 = 展开并短暂预览。
+- **状态持久化**：`state.txt`（`expanded` / `collapsed` / `hidden`）保存在 **exe 同目录**（安装版即 `%LOCALAPPDATA%\RimeHint\`）；属运行期状态，不提交到仓库。旧版的 `mode_indicator.txt` 已废除，安装/启动时会删除。
+- **托盘菜单**（右键图标）：显示操作提示（仅在输入时显示）、收起为小条（输入时显示）、隐藏提示条、提示条设置…、开机自动启动（复选）、退出。左键单击只展开状态，不预览、不弹气泡。
 
-### 中 / 英模式浮标（可选，默认关闭）
+### 关于模式状态文件（不再驱动任何 UI）
 
-> **2026-12-27 反馈调整**：Windows 托盘/任务栏的输入法图标本身已有中/英标注，所以 RimeHint 不再默认在输入栏旁或窗口角落显示额外的中/英浮标。当前安装版已设为 `mode_indicator=off`；源码默认值也改为关闭（`mode_indicator.txt` 不存在或不是 `on/1/true` 时不显示）。需要更大的浮标时仍可在设置里勾选，或执行 `hint.ps1 -Action mode-on` 打开。
-
-开启后的实现（真实状态观测，不靠键盘钩子猜）：
-
-- **模式来源**：librime 的 `ascii_composer` 处理按键后，Lua 观测器 [`config/lua/rime_mode.lua`](config/lua/rime_mode.lua)（schema 中注册为 `lua_processor@*rime_mode`，位于 `engine/processors` 的 `ascii_composer` 之后）读取 `env.engine.context:get_option("ascii_mode")`，把 `zh` / `en` 写入 Rime 用户目录的 `ime_mode.txt`（默认 `%APPDATA%\Rime\ime_mode.txt`）。它只观测，不修改 Rime 状态；返回值 `2 (kNoop)` 让按键继续传给后续处理器。
-- RimeHint 每约 80ms（每 4 个 20ms tick）读这个小文件并刷新浮标：中文为浅蓝底深蓝字「中」，英文为浅橙底橙字「英」（50×36 物理像素，150% DPI）；候选窗可见时贴在候选窗右侧，否则在当前活动窗口右下角（工作区内钳制）。
-- 隐藏提示条不影响已开启的浮标；在设置里取消或执行 `hint.ps1 -Action mode-off` 才会关闭浮标。设置窗口打开期间浮标暂时隐藏。
+[`config/lua/rime_mode.lua`](config/lua/rime_mode.lua) 仍保留为**只读状态观测器**：librime 的 `ascii_composer` 处理按键后，Lua 读取引擎真实 `ascii_mode` 并写入 `%APPDATA%\Rime\ime_mode.txt`（`zh`/`en`），供排障查询 `status` 里的 `mode=` 与 `mode_source=`。RimeHint **不会**据此创建任何窗口/徽标/提示；模式显示请直接看 Windows 任务栏输入法图标或候选窗。
 
 ### 设置与 API
 
-**设置窗口**（三选一 + 两复选）：
+**设置窗口**（提示条状态三选一 + 开机自启复选；没有中/英徽标选项）：
 
 1. 托盘右键 →「提示条设置…」；
 2. 或执行 `powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action settings`；
 3. 或向命名管道发送 `settings`。
 
-选项：提示条「展开显示 / 收起为小条 / 隐藏」；是否显示中 / 英模式指示（可选，默认关闭；标签已注明任务栏图标自带标注）；是否开机自动启动 RimeHint（读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `RimeHint`）。
+选项：提示条「展开显示 / 收起为小条 / 隐藏」；是否开机自动启动 RimeHint（读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `RimeHint`）。窗口内注明“只在正在输入（候选窗出现）时显示；无输入时不显示任何浮层”。最新界面见 [`gui-18-settings-no-mode-toggle.png`](docs/screenshots/gui-18-settings-no-mode-toggle.png)。
 
 **命名管道控制 API**：`\\.\pipe\RimeHint_Control`，UTF-8 文本，一问一答，每条连接发送一行命令后读回一行响应。示例（PowerShell）：
 
@@ -116,13 +111,12 @@ $w.WriteLine('hide'); $r.ReadLine(); $pipe.Dispose()
 
 | 命令 | 响应 | 作用 |
 |---|---|---|
-| `status` / `state` | `state=<expanded\|collapsed\|hidden>; mode=zh\|en; mode_indicator=on\|off; mode_source=rime\|missing` | 查询提示条状态、真实输入模式与模式源文件是否可用 |
-| `show` / `expand` / `open` | `ok expanded` | 显示并展开提示条（无候选窗时右下角预览 2.5 秒） |
-| `collapse` | `ok collapsed` | 收起为「操作提示」小条 |
-| `hide` / `close` | `ok hidden` | 隐藏提示条（若手动开启了浮标则浮标不受影响） |
-| `toggle` | `ok expanded` 或 `ok hidden` | 在展开与隐藏之间切换 |
-| `mode on` / `mode-on` | `ok mode_indicator=on` | 手动打开可选中 / 英浮标并写入 `mode_indicator.txt` |
-| `mode off` / `mode-off` | `ok mode_indicator=off` | 关闭中 / 英浮标并写入 `mode_indicator.txt`（默认值） |
+| `status` / `state` | `state=<expanded\|collapsed\|hidden>; mode=zh\|en; mode_source=rime\|missing; hint_visible=on\|off; badge=removed` | 查询保存的提示条状态、引擎真实模式源、提示条**此刻**是否真的可见、以及浮动徽标已移除 |
+| `show` / `expand` / `open` | `ok expanded (visible only while typing)` | 保存为展开状态；只有正在输入（候选窗打开）时才显示，空闲不预览、不弹窗 |
+| `collapse` | `ok collapsed (visible only while typing)` | 保存为「操作提示」小条状态；同样仅在输入时出现 |
+| `hide` / `close` | `ok hidden` | 保存为隐藏状态（候选时也不显示），直到通过托盘/设置/API 重新设为显示 |
+| `toggle` | `ok expanded` 或 `ok hidden` | 在展开与隐藏之间切换；不预览 |
+| `mode on` / `mode-on` / `mode off` | `err floating mode badge has been removed` | 旧模式浮标 API 已彻底移除（不再是合法开关） |
 | `settings` / `config` | `ok settings` | 打开设置窗口 |
 | `exit` / `quit` | `ok exit` | 退出 RimeHint（安装器会停止旧实例再替换 exe） |
 | 其他 | `err unknown command: ...` | 未知命令 |
@@ -132,12 +126,12 @@ $w.WriteLine('hide'); $r.ReadLine(); $pipe.Dispose()
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action status
 powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action hide
-powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action mode-on
+powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action show
 powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action settings
 powershell -ExecutionPolicy Bypass -File .\scripts\hint.ps1 -Action autostart-status
 ```
 
-可用 `-Action`：`status`、`show`、`expand`、`collapse`、`hide`、`toggle`、`mode-on`、`mode-off`、`settings`、`exit`、`start`、`restart`、`autostart-on`、`autostart-off`、`autostart-status`；`-Exe` 可指定 exe 路径（默认先找 `%LOCALAPPDATA%\RimeHint\RimeHint.exe`，再找仓库 `hint\bin\RimeHint.exe`）。`start` 会等待管道就绪；`restart` 先请求旧实例退出，超时再强制结束。
+可用 `-Action`：`status`、`show`、`expand`、`collapse`、`hide`、`toggle`、`settings`、`exit`、`start`、`restart`、`autostart-on`、`autostart-off`、`autostart-status`；`-Exe` 可指定 exe 路径（默认先找 `%LOCALAPPDATA%\RimeHint\RimeHint.exe`，再找仓库 `hint\bin\RimeHint.exe`）。`start` 会等待管道就绪；`restart` 先请求旧实例退出，超时再强制结束。`mode-on`/`mode-off` 已从合法动作中移除。
 
 > 管道只在本机可连，控制范围仅限于提示条的显示/设置状态，不是远程或跨用户服务。
 
@@ -242,7 +236,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 3. 把现有 Rime 用户目录（默认 `%APPDATA%\Rime`）备份到 `%APPDATA%\Rime-Backups\rime-user-backup-<时间戳>.zip`，**跳过被进程占用的 `*.userdb` 和 `sync`**。
 4. 复制雾凇拼音的词典/配套文件（`cn_dicts`、`en_dicts`、`opencc`、`lua`、`melt_eng.*`、`radical_pinyin.*` 等），再复制本仓库的 `config/default.custom.yaml`、`config/rime_ice.schema.yaml`、`config/rime_ice.custom.yaml`，并复制 `config/lua/rime_mode.lua` 到 `lua\rime_mode.lua`。**你之前在 `rime_ice.custom.yaml` 里设置的 `translator/enable_user_dict: true/false`（习惯学习开关）会被读取并在覆盖后保留**；`*.userdb` / `sync` 完全不碰。不改 `weasel.custom.yaml`。
 5. 调用 `WeaselDeployer.exe /deploy` 重新部署，并检查编译产物、默认方案、模糊音、左右 `Shift: commit_code`、四条候选键位和 `lua_processor@*rime_mode` 是否真的落到 `build/`。
-6. 安装 RimeHint 操作提示条：若已有 `RimeHint.exe` 在运行先结束旧进程（释放 exe 文件占用），再复制到 `%LOCALAPPDATA%\RimeHint\RimeHint.exe`（**保留已有的 `state.txt` 与 `mode_indicator.txt`**；未设置时可选的中/英浮标默认关闭）；写入开机启动项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `RimeHint`；启动安装版并等待命名管道 `RimeHint_Control` 响应 `status`。
+6. 安装 RimeHint 操作提示条：若已有 `RimeHint.exe` 在运行先结束旧进程（释放 exe 文件占用），再复制到 `%LOCALAPPDATA%\RimeHint\RimeHint.exe`（**保留已有的 `state.txt`**；旧版遗留的 `mode_indicator.txt` 会被删除；不保存、不显示任何中/英徽标）；写入开机启动项 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `RimeHint`；启动安装版并等待命名管道 `RimeHint_Control` 响应 `status`。
 
 > **注意**：安装会覆盖你的 `default.custom.yaml`、`rime_ice.schema.yaml`、`rime_ice.custom.yaml` 与 `lua\rime_mode.lua`（原文件已在第 3 步备份），只自动保留 `rime_ice.custom.yaml` 里的学习开关。如果你自定义过 `schema_list`、键位或其它补丁，安装后请对照备份手动合并。`default.custom.yaml` 中本仓库保留了 `rime_ice` 与朙月的六个旧方案；其他额外方案需自行加回。第 3 步备份**不包含** `*.userdb` / `sync`（用户词频与同步快照），安装也不会动它们；RimeHint 的提示条/模式状态同样不进入备份包。
 
@@ -271,7 +265,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Archive .\rime-i
 > **实测记录**：
 > - 2026-12-26：`-PlanOnly`、临时目录 `-SkipDeploy` 安装（默认下载路径与固定 SHA-256 校验、`-SourceDir` 离线路径）、备份压缩包成员（确认跳过 `*.userdb`）、回滚解压、隔离副本基准复测（75/76）均已跑通。当天线上部署是在封装脚本之前用同一组文件手工完成的。
 > - 2026-12-27 首轮：对新增键位、Lua 模式观测器与 RimeHint 做完整安装验证。首次真实安装被校验拦下（复制上游 `default.yaml` 后 `Shift_R: noop` 覆盖了期望值）；修正后通过：生成备份 `rime-user-backup-20261227-004623.zip`，部署退出码 0（5.1 s），校验通过（模糊音 / 四条键位 / `lua_processor@*rime_mode`），RimeHint 安装到 `%LOCALAPPDATA%\RimeHint`、开机启动项写入、管道就绪；随后在真实记事本中完成了中文组字、Shift 切英、英文直出、再回中文的实测（见 [docs/REPORT.md](docs/REPORT.md) 第九节）。
-> - 2026-12-27 后续更新：根据反馈把 Shift 改成 `commit_code`（原样上屏已敲字母）、中/英浮标默认关闭，并加入 `userdict.ps1` 学习开关保护。完整重装成功：备份 `rime-user-backup-20261227-005952.zip`，部署退出码 0（1.1 s），校验全部通过，RimeHint 保留 `mode_indicator.txt=off`，管道 `status` 返回 `mode=zh; mode_indicator=off; mode_source=rime`。隔离回读：`shift_behavior_test.py` 8/8 通过；线上 `build/default.yaml` 含 `Shift_L/Shift_R: commit_code`。
+> - 2026-12-27 后续更新①：根据反馈把 Shift 改成 `commit_code`（原样上屏已敲字母）、中/英浮标默认关闭，并加入 `userdict.ps1` 学习开关保护。完整重装成功：备份 `rime-user-backup-20261227-005952.zip`，部署退出码 0（1.1 s），校验全部通过。隔离回读：`shift_behavior_test.py` 8/8 通过；线上 `build/default.yaml` 含 `Shift_L/Shift_R: commit_code`。
+> - 2026-12-27 后续更新②（当前最新）：根据反馈**彻底删除中/英浮标、空闲预览、托盘气泡**，提示条只在真实组字（候选窗可见）时出现。已在真实记事本里实测：`shita` 候选时只显示候选窗 + 提示条（无徽标），按 Shift 后正文原样落 `shita` 且提示条消失、无任何浮层；保存后空闲无任何 RimeHint 可见窗口。日志与截图见 [docs/no-overlay-gui6.log](docs/no-overlay-gui6.log)、[`gui-15…18`](docs/screenshots/)；完整部署与回滚记录见 [docs/REPORT.md](docs/REPORT.md) 第十一节。
 > - **未在另一台干净机器上独立验收**；首次使用仍建议先看 `-PlanOnly` 输出。
 
 ## 回滚
@@ -340,9 +335,9 @@ deepseek-weasel-rime/
 │  ├─ default.custom.yaml      # schema_list 首项 rime_ice + 左右 Shift: commit_code（原样上屏字母再切英）
 │  ├─ rime_ice.schema.yaml     # 雾凇拼音 schema：4 条模糊音 + lua_processor@*rime_mode
 │  ├─ rime_ice.custom.yaml     # 搜狗式键位 + translator/enable_user_dict: true（习惯学习开关）
-│  └─ lua/rime_mode.lua        # 可选浮标的只读观测器：真实 ascii_mode → ime_mode.txt
+│  └─ lua/rime_mode.lua        # 只读引擎模式观测：真实 ascii_mode → ime_mode.txt；不驱动任何 UI
 ├─ hint/
-│  ├─ RimeHint.cs              # 操作提示条 + 可选（默认关闭）中/英浮标 + 设置 + 命名管道 API（C# 5）
+│  ├─ RimeHint.cs              # 仅输入时显示的操作提示条 + 设置 + 命名管道 API（C# 5）；无徽标/预览/气泡
 │  ├─ build.ps1                # 用系统自带 csc.exe 重新编译（可选）
 │  └─ bin/RimeHint.exe         # 编译产物（安装器会复制到 %LOCALAPPDATA%\RimeHint）
 ├─ scripts/
@@ -363,7 +358,9 @@ deepseek-weasel-rime/
    ├─ commitcode-probe.json    # 8 条 Shift 行为断言结果
    ├─ smoke-output.txt         # 首版 GUI 冒烟最终落盘文本
    ├─ smoke-commitcode-output.txt  # commit_code 实机记事本冒烟保存并回读的最终文本
-   └─ screenshots/             # 14 张实机截图（gui-11~14 为 commit_code 最新实测）
+   ├─ no-overlay-gui6.log      # 2026-12-27 无浮标/无空闲浮层实测状态日志
+   ├─ install-no-overlay.log   # 2026-12-27 最终安装日志（路径已脱敏）
+   └─ screenshots/             # 18 张实机截图（gui-15~18 为无浮标最新实测；gui-08~14 为历史可选/已移除功能）
 ```
 
 ## 这套改动是怎么选出来的
@@ -390,23 +387,23 @@ Rattle 是 Anthropic 开源的、类 Rust 的研究预览语言（强项是形�
 
 **会不会改动我的外观主题？**
 
-不会。`weasel.custom.yaml` 原样保留；只替换候选词来源与键位行为，另外加一个独立的 RimeHint 操作提示条（不是候选窗皮肤）。可选的中/英浮标默认关闭，不想要任何额外浮窗也可以直接退出 RimeHint（或用 `-Action hide`），不影响输入法本体。
+不会。`weasel.custom.yaml` 原样保留；只替换候选词来源与键位行为，另外加一个独立的 RimeHint 操作提示条（不是候选窗皮肤）。它只在真正输入时出现，没有中/英徽标、没有空闲预览、没有气泡；不想要任何额外浮窗也可以直接退出 RimeHint（或用 `-Action hide`），不影响输入法本体。
 
 **按 Shift 后是上屏英文，而不是输入 `shita` 选中文？**
 
 这是特意按你的要求改的：`default.custom.yaml` 里左右 Shift 都是 `commit_code`，组字中按 Shift 会把已敲的字母原样上屏（`shita` → `shita`、`nihao` → `nihao`），同时切英文并保持；不会选「是他/你好」。如果你这时其实想选中文，按空格或 `1–5` 即可；想在组字中途放弃字母，退格改完或按 Esc 再按 Shift。要是看到候选被提交成中文，说明系统里还在跑旧配置——请重跑 `install.ps1` 或检查 `build\default.yaml` 里两个 Shift 是否都是 `commit_code`。
 
-**中 / 英浮标怎么知道现在是中文还是英文？现在为什么没看到？**
+**中 / 英浮标去哪了？现在怎么知道是中文还是英文？**
 
-2026-12-27 反馈后它已默认关闭（任务栏输入法图标本身有中/英标注），所以正常使用时不会出现额外的中/英小徽标。需要更大提示时可以在设置里勾选，或 `hint.ps1 -Action mode-on`；这时 `rime_mode.lua` 在每次按键处理完成后读 Rime 引擎的 `ascii_mode` 选项并发布到 `ime_mode.txt`，显示的是 Rime 真实状态，不监听键盘、不猜键位。也正因为它附在 `rime_ice` 方案的 Lua 处理器上，切回旧的 `luna_pinyin_simp` 方案时该文件不会更新（此时 `hint.ps1 -Action status` 可能显示旧的 `mode_source`；要停用浮标可 `hint.ps1 -Action mode-off`）。
+按 2026-12-27 的实际使用反馈，**浮动中/英徽标已彻底删除**（不是默认关闭）：任务栏输入法图标本身已有中/英标注，额外浮标只会挡字。设置里不再有该选项，`hint.ps1 -Action mode-on/mode-off` 也不再合法。RimeHint 不再创建任何模式窗口；只保留 `rime_mode.lua` 把引擎真实 `ascii_mode` 写到 `ime_mode.txt`，`status` 可用于排障。切回旧方案时该文件不会更新（`mode_source`/`mode` 可能保留旧值），但不影响任何 UI。
 
 **我想在别的程序/脚本里打开或隐藏操作提示，甚至做自己的设置面板，可以吗？**
 
-可以。RimeHint 暴露本机命名管道 `\\.\pipe\RimeHint_Control`，支持 `show`、`hide`、`collapse`、`expand`、`toggle`、`mode on|off`、`settings`、`status`、`exit`（详见[设置与 API](#设置与-api)）；`scripts\hint.ps1 -Action ...` 是现成的 PowerShell 封装。
+可以。RimeHint 暴露本机命名管道 `\\.\pipe\RimeHint_Control`，支持 `show`、`hide`、`collapse`、`expand`、`toggle`、`settings`、`status`、`exit`（详见[设置与 API](#设置与-api)）；`scripts\hint.ps1 -Action ...` 是现成的 PowerShell 封装。`show` 等命令只改保存的状态，**空闲时不会把任何预览/浮层弹出来**；提示条只在候选窗可见时出现。旧的 `mode on|off` 返回 `err floating mode badge has been removed`。
 
 **为什么开机自启不是 RimeHint 自己写注册表？**
 
-设置对话框里的「开机自动启动」会读取/显示 `HKCU\...\Run\RimeHint` 的当前状态，勾选后也会尝试写入；但在本仓库维护者的受控测试会话里，由自动化启动的编译 exe 写 `HKCU\...\Run`（以及启动文件夹）都会得到 `UnauthorizedAccessException`，而 PowerShell 写入成功。因此**安装器和 `hint.ps1 -Action autostart-on/off` 是开机启动项的负责入口**；若对话框内写入被安全策略拒绝，会气泡提示你改用 `hint.ps1 -Action autostart-on`（或重跑 `install.ps1`）。真实桌面会话中一般不会遇到这个限制，但本仓库没有在另一台机器上验证对话框写注册表这条路径。
+设置对话框里的「开机自动启动」会读取/显示 `HKCU\...\Run\RimeHint` 的当前状态，勾选后也会尝试写入；但在本仓库维护者的受控测试会话里，由自动化启动的编译 exe 写 `HKCU\...\Run`（以及启动文件夹）都会得到 `UnauthorizedAccessException`，而 PowerShell 写入成功。因此**安装器和 `hint.ps1 -Action autostart-on/off` 是开机启动项的负责入口**；若对话框内写入被安全策略拒绝，会弹出 MessageBox 提示你改用 `hint.ps1 -Action autostart-on`（或重跑 `install.ps1`）——为了让提示只在输入时出现，原先的托盘气泡也已删除。真实桌面会话中一般不会遇到这个限制，但本仓库没有在另一台机器上验证对话框写注册表这条路径。
 
 **为什么只开了 4 条模糊音？**
 
@@ -425,9 +422,9 @@ Rattle 是 Anthropic 开源的、类 Rust 的研究预览语言（强项是形�
 - 升级 rime-ice 上游版本需要改 `scripts/install.ps1` 里的固定 commit 与 SHA-256，并用 `bench.py` 复测后再晋级；不要直接追 main。
 - 终端里首次运行 `install.ps1` 时，PowerShell 执行策略可能需要 `-ExecutionPolicy Bypass`（见上面命令）。
 - RimeHint 仅支持 Windows + .NET Framework 4.x（Win10/11 自带）；未做代码签名，首次运行可能触发 SmartScreen 提示。它不是输入法本体，不注入键、不联网。
-- 可选的中 / 英浮标默认关闭；它依赖 `rime_ice` 方案里的 Lua 观测器，仅在启用 `rime_ice` 时更新；切到旧方案不会同步。提示条位置按 Weasel 0.18.0 的候选窗类名 `WeaselPanel` 与当前屏幕工作区计算，只在单显示器 150% DPI 下实测，多屏混合 DPI / 其它候选窗风格未验证。
+- **没有任何浮动中/英徽标或空闲提示**；提示条只在 `WeaselPanel` 候选窗可见且前台控件像可编辑输入框时出现，依赖 Weasel 0.18.0 的候选窗类名和 Windows 自带控件/宿主类白名单；只在记事本与单显示器 150% DPI 下做了真实鼠标/键盘实测，其他应用（浏览器、Office、终端、全屏/管理员窗口）与多屏混合 DPI 未逐一验证。极端自绘输入框既无 caret/focus 又不在白名单时，提示条可能不出现（不影响打字）。
 - 用户词典自动学习记录的是**选词频次/自造词**，不等于搜狗整句语法模型或云联想；`userdict.ps1` 的 `import/restore` 只做合并（负数次数用于标记删除），**不提供整库回滚**，不能恢复被删除的旧记录；真要回滚整库只能事先在停止写入时手动复制整个 `rime_ice.userdb` 目录。第三方搜狗 `.scel` 等二进制词库需先转 TSV，本仓库未附带转换器。
-- RimeHint 设置对话框与 RimeHint 的交互（展开/收起/隐藏、模式开关、退出重开）已实测；托盘右键菜单项与自启勾选写注册表两条路径是代码级支持/部分验证，未逐项做鼠标点击验收。
+- RimeHint 管道命令（show/collapse/hide/expand/toggle/settings/status）与新版设置窗口已实测；托盘右键菜单项逐项鼠标点击、自启勾选写注册表两条路径是代码级支持/部分验证。`rime_mode.lua` 仍会写入 `ime_mode.txt`，但不再有任何 UI 消费它。
 
 ## 许可证与致谢
 

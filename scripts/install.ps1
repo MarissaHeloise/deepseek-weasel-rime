@@ -9,7 +9,7 @@
     3) 覆盖本仓库的用户配置：config\default.custom.yaml、config\rime_ice.schema.yaml、
        config\rime_ice.custom.yaml（保留其中已有的输入习惯学习开关），并复制 config\lua\rime_mode.lua；
     4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L/Shift_R: commit_code、候选键位、模式镜像 Lua）；
-    5) 安装桌面辅助 RimeHint（操作提示条 + 可选的中/英模式徽标（默认关闭）+ 本地控制 API）到
+    5) 安装桌面辅助 RimeHint（操作提示条 + 本地控制 API；无浮动徽标，仅在输入时候选窗可见才显示）到
        %LOCALAPPDATA%\RimeHint，注册开机自启并启动（-NoHint 可跳过）。
   需要本机已安装小狼毫（Weasel 0.18.x，自动查找 WeaselDeployer.exe / rime.dll）。
 .PARAMETER RimeUserDir
@@ -219,7 +219,9 @@ function Install-RimeHint {
     }
     if (-not $ok) { Write-Warning 'RimeHint 已复制但未确认启动成功，可运行 scripts\hint.ps1 -Action start 手动启动。' }
   }
-  Write-Host ('[提示条] 安装目录 ' + $TargetDir + '；已有的 state.txt / mode_indicator.txt 保留不动。')
+  $oldMode = Join-Path $TargetDir 'mode_indicator.txt'
+  if (Test-Path -LiteralPath $oldMode) { Remove-Item -LiteralPath $oldMode -Force; Write-Host '[提示条] 已移除旧版 mode_indicator.txt（中/英浮动徽标已取消）' }
+  Write-Host ('[提示条] 安装目录 ' + $TargetDir + '；已有的 state.txt 保留不动；不输入时不显示任何浮层。')
   Write-Host ('[提示条] 控制命令：powershell -ExecutionPolicy Bypass -File "' + (Join-Path $RepoRoot 'scripts\hint.ps1') + '" -Action status')
 }
 

@@ -1,0 +1,12 @@
+notepad hwnd 18222516 before fg 27070226
+focused Notepad 18222516 rect (30, 40, 1130, 1040)
+start: modefile='zh' | state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed | visible_rimehint=0 []
+typed nihao: modefile='zh' | state=expanded; mode=zh; mode_source=rime; hint_visible=on; badge=removed | visible_rimehint=1 [(63, 643, 826, 677)]
+visible RimeHint windows: [(24971182, 46936, True, 'WindowsForms10.Window.8.app.0.34f5582_r6_ad1', (63, 643, 826, 677))]
+after shift: modefile='en' | state=expanded; mode=en; mode_source=rime; hint_visible=off; badge=removed | visible_rimehint=0 []
+visible RimeHint after shift: []
+typed hello world: modefile='en' | state=expanded; mode=en; mode_source=rime; hint_visible=off; badge=removed | visible_rimehint=0 []
+typed shita: modefile='zh' | state=expanded; mode=zh; mode_source=rime; hint_visible=on; badge=removed | visible_rimehint=1 [(240, 618, 1003, 652)]
+after shift raw shita: modefile='en' | state=expanded; mode=en; mode_source=rime; hint_visible=off; badge=removed | visible_rimehint=0 []
+final idle: modefile='zh' | state=expanded; mode=zh; mode_source=rime; hint_visible=off; badge=removed | visible_rimehint=0 []
+TITLE: ['ime-gui-test.txt - Notepad']
