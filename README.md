@@ -104,7 +104,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Archive .\rime-ice-1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9.zip
 ```
 
-> 本仓库的发布调试记录：`-PlanOnly`、临时目录 `-SkipDeploy` 安装、备份压缩包成员（确认跳过 `*.userdb`）、回滚解压、隔离副本基准复测均已在本机跑通。本机 2026-12-26 的线上部署是在封装脚本之前用同一组文件手工完成的（见 [docs/REPORT.md](docs/REPORT.md)）；安装器默认路径（下载→备份→复制→部署）尚未在另一台干净机器上独立验收过，首次使用建议先看 `-PlanOnly` 输出。
+> 本仓库的发布调试记录：`-PlanOnly`、临时目录 `-SkipDeploy` 安装（含默认下载路径与固定 SHA-256 校验、`-SourceDir` 离线路径）、备份压缩包成员（确认跳过 `*.userdb`）、回滚解压、隔离副本基准复测均已在本机跑通。本机 2026-12-26 的线上部署是在封装脚本之前用同一组文件手工完成的（见 [docs/REPORT.md](docs/REPORT.md)）；安装器的 `WeaselDeployer /deploy` 环节与线上手工部署用的是同一个部署器，但整套脚本尚未在另一台干净机器上独立验收过，首次使用建议先看 `-PlanOnly` 输出。
 
 ## 回滚
 
