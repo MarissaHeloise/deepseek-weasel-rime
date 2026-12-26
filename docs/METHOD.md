@@ -72,3 +72,40 @@
 - 只启用了 4 条核心模糊音；n/l、f/h、en/eng、an/ang 等会重新洗牌，未评测不开。
 - 旧 `luna_pinyin.userdb` 个人词频未迁移到 `rime_ice.userdb`。
 - 分数是「首候选命中」，不等于主观顺手；最终以你连续使用几天后的体感为准，若觉得某类候选变差，用同一套用例加一条回归样例再调。
+
+## 9. 第二轮升级：把主观体验抱怨转成可测行为（2026-12-27）
+
+第一轮用 76 条候选集解决了「选词准不准」，但第二轮你提出的三点都不在 top1 分数里：候选键位不熟、按 Shift 后不知道现在是中文还是英文（只能再按一次试）、找不到控制操作提示的入口。这轮把方法从「候选命中率」扩展到**可观察的交互状态**。
+
+### 9.1 需求 → 判据（每条抱怨先写成可检验的断言）
+
+| 你的反馈 | 可测判据 | 证据 |
+|---|---|---|
+| Tab 应像搜狗一样在候选间移动，翻页另有其键 | 候选打开时 Tab 逐项下移、Shift+Tab 上移、空格提交高亮项；Ctrl+C/A 翻页；**没有候选菜单时 Ctrl+C/A 不被拦截** | 隔离探针断言 + 真实记事本原生扫描码按键；截图与操作序列见 [REPORT.md](REPORT.md) 第九节 |
+| 按 Shift 后不清楚是中文还是英文，老要按两次确认 | 按 Shift 后徽标颜色与字必须反映 Rime 引擎的 `ascii_mode`，空态/组字中都一样；再输入英文直接进正文 | 读 `%APPDATA%\Rime\ime_mode.txt`，`hint.ps1 -Action status` 的 `mode` 与 `mode_source`，真实记事本截图 `gui-08/09` |
+| 操作提示应能收起/隐藏，输入法设置里应有打开隐藏入口 | 候选时展开/收起/隐藏三种状态可切换并持久化；候选消失不抢焦点；可用本机 API 命令控制；设置窗口提供同样开关 | 真实鼠标点击 + `state.txt` 回读；`hint.ps1` 管道命令矩阵；截图 `gui-10` |
+
+### 9.2 用权威信号，而不是加一个猜测器
+
+最初尝试用全局键盘钩子 / 轮询 `GetAsyncKeyState` 在 RimeHint 里自己推断 Shift 是否切换：在我们的受控测试会话里，编译后的 RimeHint 对注入的 Shift 完全读不到状态（PowerShell/Python 独立进程可以），导致徽标永远停在「中」。这既说明推断器会被运行环境影响，也暴露出它天然可能和引擎真实状态不一致（长按、Caps、自动复位等）。
+
+改为**只读观测引擎**：在 `rime_ice.schema.yaml` 的 `engine/processors` 中 `ascii_composer` 之后注册 `lua_processor@*rime_mode`；`lua/rime_mode.lua` 在初始化和每次按键后读 `env.engine.context:get_option("ascii_mode")`，有变化就把 `zh` / `en` 写入 Rime 用户目录的 `ime_mode.txt`；函数返回 `2 (kNoop)` 不拦截按键。隔离副本验证不再写线上文件；线上验证 `mode_source=rime`，Shift 前后 `mode=zh → en → zh` 与真实输入一致。**判据来自产生状态的同一个引擎**，RimeHint 只负责显示。
+
+### 9.3 API 与设置先做行为测试，再做替代入口
+
+1. 机器可测的接口：命名管道 `RimeHint_Control` 一行命令一行响应，`status / show / hide / collapse / expand / toggle / mode on|off / settings / exit`；PowerShell 封装 `scripts/hint.ps1`。
+2. 状态持久化：`state.txt`、`mode_indicator.txt` 写 exe 同目录；隐藏时徽标仍显示（除非模式指示单独关闭）。
+3. 失败路径照实留档：受控会话里 RimeHint 自己写 `HKCU\...\Run`、写启动文件夹、起子进程都被拒绝（`UnauthorizedAccessException`），而 PowerShell 写 HKCU Run 正常，所以开机启动项交给安装器与 `hint.ps1 -Action autostart-on/off/status`，设置窗口只诚实显示状态并在写入失败时提示；不绕过权限硬写。
+
+### 9.4 回滚与再验收
+
+- Rime 配置：`install.ps1` 安装前 zip 备份 `%APPDATA%\Rime-Backups\rime-user-backup-20261227-004623.zip`；回滚用 `rollback.ps1 -BackupZip <zip>`，然后重启小狼毫算法服务/注销验证。
+- RimeHint：独立于 Rime，用 `hint.ps1 -Action autostart-off`、`-Action exit`，确认进程退出后删除 `%LOCALAPPDATA%\RimeHint`。
+- 一轮部署后复核：`build` 编译产物和时间戳、线上 3 个 yaml + lua 与仓库文件哈希一致、WeaselServer 原进程 pid 23056 未动、真实记事本最终状态 `mode=zh`、徽标与提示条位置截图。
+
+### 9.5 仍待补的验证
+
+- 没在另一台机器/全新用户目录复验安装器与开机自启；设置窗口写 `HKCU Run` 的真实桌面路径未验证（脚本写入已验证）。
+- 提示条/徽标仅在单屏 150% DPI、Notepad 中实测；多屏混合 DPI、其它应用（含全屏/管理员窗口）未系统验证。
+- 托盘右键菜单逐项鼠标点击、设置窗口中「开机自启」写入失败气泡只做了代码级/部分验证。
+- 徽标和提示条是新增辅助程序，不是 Weasel 内置设置面板；若以后要并入小狼毫官方设置，需要给 Weasel 提交上游改动并重编译，本轮刻意没有动 C++ 源码。

@@ -1,6 +1,6 @@
 # 小狼毫（Weasel）输入体验升级报告
 
-日期：2026-12-26（Asia/Shanghai）  
+日期：2026-12-26 初版，2026-12-27 增订（Asia/Shanghai）  
 对象：`%APPDATA%\Rime`（Windows 11，Weasel 0.18.0，librime 1.18.0，pid 23056 未重启）  
 方法：评测 → 快照 → 晋级（ODR 已按你的决定不做）
 
@@ -41,7 +41,7 @@
 | 中英往返 | `{shift} hello{shift} nihao{space}` | 通过 `hello`，提交「你好」，结束为中文 |
 | 长按不误触 | 按住左 Shift 650ms 再松开 | 不切换（librime 500ms 内才算 tap） |
 
-> 说明：空状态直接按 Shift 切英文在旧版也能用；真正的问题是**组字中按 Shift 变临时英文、上屏后弹回中文**。另外，真实 Windows 下键盘事件经 TSF 进入 librime 时会按物理左/右 Shift 分别映射，所以只改 `Shift_L` 就够，`Shift_R` 原本就是 `commit_text`。
+> 说明：空状态直接按 Shift 切英文在旧版也能用；真正的问题是**组字中按 Shift 变临时英文、上屏后弹回中文**。另外，真实 Windows 下键盘事件经 TSF 进入 librime 时会按物理左/右 Shift 分别映射，所以首版只改了 `Shift_L`。**2026-12-27 修正**：改用 rime-ice 上游 `default.yaml` 后 `Shift_R` 默认变成 `noop`，因此 `config/default.custom.yaml` 现已同时明确设定 `Shift_L` 与 `Shift_R` 为 `commit_text`（见第九节）。
 
 ## 三、评测与计分板
 
@@ -133,8 +133,9 @@
 - [`scripts/rime_probe.py`](../scripts/rime_probe.py)：rime.dll ctypes 探针（可跑任意按键脚本）
 - [`scripts/bench.py`](../scripts/bench.py) + [`bench/cases.json`](../bench/cases.json) + [`bench/results/*.json`](../bench/results/)：评测器、用例与各轮运行记录
 - [`scripts/install.ps1`](../scripts/install.ps1) / [`scripts/rollback.ps1`](../scripts/rollback.ps1)：一键安装（固定上游版本并校验 SHA-256、自动备份、部署与校验）与回滚
-- [`config/default.custom.yaml`](../config/default.custom.yaml) + [`config/rime_ice.schema.yaml`](../config/rime_ice.schema.yaml)：本次晋级的两份覆盖配置
-- [`scripts/gui_smoke.ps1`](../scripts/gui_smoke.ps1) + [`docs/screenshots/gui-01…07-*.png`](screenshots/) + [`docs/smoke-output.txt`](smoke-output.txt)：真实记事本冒烟脚本、截图与落盘文本
+- [`config/default.custom.yaml`](../config/default.custom.yaml)、[`config/rime_ice.schema.yaml`](../config/rime_ice.schema.yaml)、[`config/rime_ice.custom.yaml`](../config/rime_ice.custom.yaml)、[`config/lua/rime_mode.lua`](../config/lua/rime_mode.lua)：覆盖配置与 Lua 模式观测器
+- [`hint/RimeHint.cs`](../hint/RimeHint.cs)、[`hint/bin/RimeHint.exe`](../hint/bin/RimeHint.exe)、[`scripts/hint.ps1`](../scripts/hint.ps1)：操作提示条 / 中英徽标 / 设置 / API
+- [`scripts/gui_smoke.ps1`](../scripts/gui_smoke.ps1) + [`docs/screenshots/gui-01…10-*.png`](screenshots/) + [`docs/smoke-output.txt`](smoke-output.txt)：真实记事本冒烟脚本、截图与落盘文本（gui-08…10 为 12-27 增量）
 - [`docs/METHOD.md`](METHOD.md)：把「评测 — 快照 — 晋级」沉淀成可复用流程，本次即第一个真实可测场景（鱼的场景）
 - [`docs/REPORT.md`](REPORT.md)：本报告
 
@@ -148,3 +149,44 @@ python scripts\bench.py --user-dir <旧配置副本> --schema luna_pinyin_simp -
 ```
 
 结果写入 `bench/results/<label>.json`，日志写入 `logs/<label>/`。也可以直接对当前生效的线上配置的只读副本复测：把上面的 `<DIR>` 换成该副本目录即可，`--schema rime_ice` 应得到 75/76（top1 98.68%、首屏 100%、MRR 0.9934；唯一非 top1 是 `zishi→知识` 排第 2，仍首屏可见）。
+
+## 九、2026-12-27 增量：搜狗式键位、操作提示条、中/英模式徽标与设置 API
+
+### 9.1 需求与改动
+
+第一轮上线后你反馈：候选键位不顺手（希望 Tab 像搜狗一样移动高亮、空格确认、Ctrl+C/A 翻页）；按 Shift 后没有明显提示、不确定当前中/英、不想再按一次试探；希望操作提示可以收起/隐藏，并在设置里开放打开/隐藏的 API。对应改动：
+
+1. **候选键位**（`rime_ice.custom.yaml` → 合入 `build/rime_ice.schema.yaml`）：`menu/page_size: 5`；`has_menu` 时 `Tab→Down`、`Shift+Tab→Up`、`Control+c→Page_Down`、`Control+a→Page_Up`；`空格` 确认高亮（原生）。无候选菜单时 Ctrl+C/A 不拦截（隔离探针 `handled=False`）。
+2. **左右 Shift 统一**（`default.custom.yaml`）：rime-ice 上游 `default.yaml` 把 `Shift_R` 变为 `noop`；改为 `Shift_L`、`Shift_R` 均 `commit_text`。组字中按任一 Shift：提交已有中文并保持英文；再按一次回中文。
+3. **引擎真实状态镜像**（`lua/rime_mode.lua` + `rime_ice.schema.yaml` 的 `engine/processors` 在 `ascii_composer` 后加 `- lua_processor@*rime_mode`）：每次初始化/按键后读取 `env.engine.context:get_option("ascii_mode")`，变化时把 `zh`/`en` 写入 `<RimeUserDir>/ime_mode.txt`；返回 `2 (kNoop)` 不拦截按键；`io`/`rime_api` 调用都用 `pcall` 保护。
+4. **RimeHint**（`hint/RimeHint.cs` → 编译 `hint/bin/RimeHint.exe`，安装到 `%LOCALAPPDATA%\RimeHint`）：
+   - 操作提示条贴候选窗下方，展开/收起/隐藏三态；托盘左键、右键菜单或 API 可重新显示；隐藏时中/英徽标按设置继续显示。
+   - 中/英徽标 50×36 圆角：中=蓝（底 231,243,255 / 边 118,172,228 / 字 20,92,164），英=橙（底 255,240,224 / 边 232,160,84 / 字 166,73,8）；候选窗可见时贴其右侧；否则在活动窗口右下角（工作区内钳制）。
+   - 设置窗口：提示条三选一、中/英模式指示开关（写 `mode_indicator.txt`）、开机自启勾选（读/尝试写 HKCU Run `RimeHint`）。
+   - 命名管道 `\\.\pipe\RimeHint_Control`：`status`、`show`、`expand`、`collapse`、`hide`、`toggle`、`mode on|off`、`settings`、`exit`；`scripts/hint.ps1` PowerShell 封装（另有 `start`、`restart`、`autostart-on/off/status`）。
+
+### 9.2 实机验收记录
+
+1. **隔离副本探针（`cand7-lua`）**：无头 `rime.dll` 驱动输入 `nihao`→Shift→英文；`mode` 文件随 `ascii_mode` 在 zh/en 间切换；隔离副本写出的是副本自己的 `ime_mode.txt`，未触碰线上。
+2. **真实完整安装**：执行 `scripts/install.ps1 -SourceDir .tmp\research\rime-ice`。
+   - 首次被校验失败拦下：`build\default.yaml 中 Shift_L: commit_text 未生效`（实际原因是校验正则未匹配嵌套 YAML，且上游 `default.yaml` 将 `Shift_R` 设为 `noop`）。修正 `default.custom.yaml`（加 `Shift_R: commit_text`）与 `install.ps1` 校验后重跑。
+   - 重跑成功：备份 `C:\Users\Admin\AppData\Roaming\Rime-Backups\rime-user-backup-20261227-004623.zip`；部署 `WeaselDeployer.exe /deploy` 退出码 0，用时 5.1 s；校验输出确认 `build` 产物、`rime_ice` 方案、`Shift_L/Shift_R: commit_text`、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 四条键位、`lua_processor@*rime_mode` 均在位；安装 RimeHint 到 `C:\Users\Admin\AppData\Local\RimeHint`，注册表 `HKCU\...\Run\RimeHint` = `"C:\Users\Admin\AppData\Local\RimeHint\RimeHint.exe"`，管道 `status` 返回 `state=expanded; mode=zh; mode_indicator=on; mode_source=rime`。
+   - 线上 `default.custom.yaml / rime_ice.schema.yaml / rime_ice.custom.yaml / lua/rime_mode.lua` 与仓库文件哈希一致；`WeaselServer` 仍为 pid 23056（未重启）。
+3. **真实记事本 GUI**（安装版 RimeHint PID 32452）：
+   - 中文组字 `ceshi`：蓝「中」徽标在候选窗右侧，下方操作提示条展开（`docs/screenshots/gui-08-hint-and-mode-zh.png`，实际截图在 `gui3-25-final-zh-panel.png`）。
+   - 组字中按左 Shift：候选消失，「测试」已提交，右下角变橙「英」徽标（`docs/screenshots/gui-09-mode-en.png`）；`hint.ps1 -Action status` 同步显示 `mode=en; mode_source=rime`。
+   - 英文模式下输入 `ok` 直出；按右 Shift 回中文，`status` 变 `mode=zh`；继续输入 `nihao` 重新出候选窗和蓝「中」徽标。
+   - 设置窗口截图 `docs/screenshots/gui-10-settings.png`（提示条三选一；模式指示、开机自启两项读取 Run 状态后显示勾选）。
+   - 提示条状态：`hint.ps1 -Action collapse` 后 `state.txt`=collapsed、`status` 一致；`expand` 恢复 expanded；隐藏后 `state.txt`=hidden 且候选窗仍在、前台不变。
+
+### 9.3 调试过程中放弃的方案与原因
+
+- **低级键盘钩子 `WH_KEYBOARD_LL` 与 `GetAsyncKeyState` 轮询（C# 编译 exe）**：在本维护环境（受控会话）里，编译后的独立 exe 对注入的 Shift 读不到任何事件/状态（hook 回调 0 次；GetAsyncKeyState 始终 0），而 PowerShell 内联 P/Invoke 与 Python 进程可以看到注入键。即便真实硬件可能正常，这种「在应用外自己猜 Shift」的方式也不如直接读取 Rime 引擎选项可靠，故弃用。
+- **Python sidecar**：曾实现 `RimeKeys.py/ps1` 作为子进程轮询；在 RimeHint 下启动时无法捕获注入键且管道输出阻塞，放弃并删除相关文件；最终改用 Lua 观测器，不引入 Python 运行依赖。
+
+### 9.4 权限/限制与回滚
+
+- 受控会话里由编译 exe 写 `HKCU\...\Run` 与启动文件夹均被拒绝（`UnauthorizedAccessException`；子进程 powershell/reg/schtasks 同样被拒），而 bash 启动的 PowerShell `Set-ItemProperty` 可写。因此开机自启由 `install.ps1` / `scripts/hint.ps1 -Action autostart-on/off/status` 负责；RimeHint 设置窗口的勾选在拒绝时会气泡提示改用 `hint.ps1 -Action autostart-on`。该对话框写注册表的路径在普通桌面会话未验证。
+- 回滚 Rime：`rollback.ps1 -BackupZip "$env:APPDATA\Rime-Backups\rime-user-backup-20261227-004623.zip"`；新增词典/`rime_ice*` 不自动删除。RimeHint 独立卸载：`hint.ps1 -Action autostart-off`、`hint.ps1 -Action exit`，确认退出后删除 `%LOCALAPPDATA%\RimeHint`。
+- RimeHint 为 GPL-3.0 原创辅助工具，仅 Windows + .NET Framework 4.x；无代码签名；不注入键盘、不联网，只读 `ime_mode.txt` 并监听本机管道。中/英徽标只在启用 `rime_ice` 方案时更新（旧方案不加载观测器）。
+- 未在另一台干净机器上验收；多显示器混合 DPI、托盘右键菜单逐项点击与设置写自启的成功路径未系统验证。

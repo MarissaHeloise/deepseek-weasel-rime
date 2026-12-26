@@ -1,0 +1,8 @@
+patch:
+  # 搜狗式候选操作：Tab 逐项下移高亮，Shift+Tab 上移；空格确认当前高亮项
+  menu/page_size: 5
+  key_binder/bindings/+:
+    - { when: has_menu, accept: Tab, send: Down }
+    - { when: has_menu, accept: Shift+Tab, send: Up }
+    - { when: has_menu, accept: Control+c, send: Page_Down }
+    - { when: has_menu, accept: Control+a, send: Page_Up }

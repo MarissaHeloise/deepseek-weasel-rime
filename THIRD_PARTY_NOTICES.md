@@ -4,7 +4,7 @@
 
 ## 本仓库许可
 
-- 本仓库整体以 **GNU General Public License v3.0** 发布，许可证全文见根目录 [`LICENSE`](LICENSE)。
+- 本仓库整体以 **GNU General Public License v3.0** 发布，许可证全文见根目录 [`LICENSE`](LICENSE)。除下文列出的上游内容外，`hint/`（RimeHint 的 C# 源码与由其编译的 exe）、`config/rime_ice.custom.yaml`、`config/lua/rime_mode.lua`、`scripts/hint.ps1` 及 2026-12-27 更新的脚本与文档均为本仓库原创，同样以 GPL-3.0 提供。
 - 其中 [`config/rime_ice.schema.yaml`](config/rime_ice.schema.yaml) 修改自 GPL-3.0-only 的雾凇拼音 schema，因此该文件及含有其衍生物的本仓库必须继续以 GPL-3.0 分发。脚本、文档和评测数据同样以 GPL-3.0 提供。
 
 ## 雾凇拼音 rime-ice
@@ -28,7 +28,7 @@
 
 - 上游：<https://github.com/rime/weasel>（Weasel / 小狼毫），<https://github.com/rime/librime>（Rime 输入法引擎），<https://rime.im/>
 - 许可证：GPL-3.0（Weasel 源码树中的 `LICENSE.txt`）
-- 本仓库未包含其源码或二进制。`install.ps1` / `rollback.ps1` 仅调用你本机 `WeaselDeployer.exe /deploy`，评测脚本通过 `ctypes` 读取你本机安装的 `rime.dll` 的公开 C API。
+- 本仓库未包含其源码或二进制（Weasel 内置的 `WeaselDeployer.exe` / `rime.dll` 由你的本机安装提供）；`hint/RimeHint.exe` 是用系统自带的 .NET Framework `csc.exe` 从本仓库 [`hint/RimeHint.cs`](hint/RimeHint.cs) 编译的原创辅助程序，不使用第三方库。`install.ps1` / `rollback.ps1` 仅调用你本机 `WeaselDeployer.exe /deploy`，评测脚本通过 `ctypes` 读取你本机安装的 `rime.dll` 的公开 C API。
 - 实测环境：Weasel 0.18.0、librime 1.18.0、Windows 11（版本与路径见 [docs/REPORT.md](docs/REPORT.md)）。
 
 ## 名称与商标声明
@@ -38,4 +38,4 @@
 
 ## 本仓库原创内容
 
-- `scripts/` 下的安装/回滚/评测/探针/冒烟脚本、`bench/cases.json` 与 `bench/results/`、`docs/` 下的报告与截图由本仓库（DeepSeek 协助，2026-12-26）生成，按 GPL-3.0 提供，不附带任何明示或暗示的担保。
+- `scripts/` 下的安装/回滚/评测/探针/冒烟/提示条控制脚本、`hint/` 下的 RimeHint 源码与编译产物、`config/rime_ice.custom.yaml`、`config/lua/rime_mode.lua`、`bench/cases.json` 与 `bench/results/`、`docs/` 下的报告与截图由本仓库（DeepSeek 协助，2026-12-26 至 2026-12-27）生成，按 GPL-3.0 提供，不附带任何明示或暗示的担保。

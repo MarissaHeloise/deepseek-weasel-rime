@@ -6,8 +6,11 @@
   步骤：
     1) 备份当前 Rime 用户目录（跳过 *.userdb、sync，避免锁文件）；
     2) 下载并校验固定版本的 rime-ice（雾凇拼音）归档，复制方案、词库、Lua、OpenCC；
-    3) 覆盖本仓库的两个文件：config\default.custom.yaml、config\rime_ice.schema.yaml；
-    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物。
+    3) 覆盖本仓库的用户配置：config\default.custom.yaml、config\rime_ice.schema.yaml、
+       config\rime_ice.custom.yaml，并复制 config\lua\rime_mode.lua；
+    4) 调用 WeaselDeployer.exe /deploy 并校验编译产物（方案、模糊音、Shift_L、候选键位、模式镜像 Lua）；
+    5) 安装桌面辅助 RimeHint（操作提示条 + 中/英模式徽标 + 本地控制 API）到
+       %LOCALAPPDATA%\RimeHint，注册开机自启并启动（-NoHint 可跳过）。
   需要本机已安装小狼毫（Weasel 0.18.x，自动查找 WeaselDeployer.exe / rime.dll）。
 .PARAMETER RimeUserDir
   Rime 用户目录，默认 %APPDATA%\Rime。
@@ -19,8 +22,16 @@
   已下载的 rime-ice 固定版本 zip；不传则从 GitHub 下载并校验 SHA-256。
 .PARAMETER SourceDir
   已解压的 rime-ice 固定版本目录（跳过下载；主要用于离线/测试）。
+.PARAMETER HintDir
+  RimeHint 安装目录，默认 %LOCALAPPDATA%\RimeHint。
+.PARAMETER NoHint
+  不安装 / 不更新 RimeHint 桌面辅助（只装输入法方案与键位）。
+.PARAMETER NoHintAutostart
+  安装 RimeHint 但不写 HKCU Run 开机自启（测试或自定义启动方式时用）。
+.PARAMETER SkipHintRun
+  只复制 RimeHint.exe，不结束旧进程、不启动新进程（测试用）。
 .PARAMETER SkipDeploy
-  只复制文件，不调用 WeaselDeployer（测试用；正常安装不要加）。
+  只复制文件，不调用 WeaselDeployer、不校验，也不会安装/启动 RimeHint（测试用；正常安装不要加）。
 .PARAMETER PlanOnly
   只打印将要执行的操作，不写任何文件。
 .EXAMPLE
@@ -35,6 +46,10 @@ param(
   [string]$BackupDir = '',
   [string]$Archive = '',
   [string]$SourceDir = '',
+  [string]$HintDir = '',
+  [switch]$NoHint,
+  [switch]$NoHintAutostart,
+  [switch]$SkipHintRun,
   [switch]$SkipDeploy,
   [switch]$PlanOnly
 )
@@ -58,6 +73,8 @@ $CopyFiles = @(
   'double_pinyin_ziguang.schema.yaml'
 )
 $CopyDirs = @('cn_dicts', 'en_dicts', 'opencc', 'lua')
+$OverlayFiles = @('default.custom.yaml', 'rime_ice.schema.yaml', 'rime_ice.custom.yaml')
+$OverlayLua = 'rime_mode.lua'
 
 function Find-WeaselDir {
   param([string]$Hint)
@@ -153,6 +170,59 @@ function Invoke-WeaselDeploy {
   if ($p.ExitCode -ne 0) { throw "WeaselDeployer /deploy 失败，退出码 $($p.ExitCode)。可用备份回滚，见 docs/REPORT.md。" }
 }
 
+function Install-RimeHint {
+  param([string]$TargetDir, [switch]$NoAutostart, [switch]$NoRun)
+  $srcExe = Join-Path $RepoRoot 'hint\bin\RimeHint.exe'
+  if (-not (Test-Path -LiteralPath $srcExe)) { throw "仓库不完整：缺少 $srcExe（可从 hint\RimeHint.cs 编译，见 README）" }
+  if (-not $NoRun) {
+    $running = @(Get-Process -Name RimeHint -ErrorAction SilentlyContinue)
+    if ($running.Count -gt 0) {
+      $running | Stop-Process -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Milliseconds 350
+    }
+  }
+  New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
+  $dstExe = Join-Path $TargetDir 'RimeHint.exe'
+  Copy-Item -LiteralPath $srcExe -Destination $dstExe -Force
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if ($NoAutostart) {
+    Write-Host '[提示条] 跳过开机自启注册（-NoHintAutostart）'
+  } else {
+    if (-not (Test-Path -LiteralPath $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $runKey -Name 'RimeHint' -Value ('"' + $dstExe + '"')
+    Write-Host ('[提示条] 已注册开机自启 HKCU Run\RimeHint = "' + $dstExe + '"')
+  }
+  if ($NoRun) {
+    Write-Host '[提示条] 未启动新进程（-SkipHintRun）'
+  } else {
+    Start-Process -FilePath $dstExe -WindowStyle Hidden | Out-Null
+    $ok = $false
+    for ($i = 0; $i -lt 24; $i++) {
+      Start-Sleep -Milliseconds 150
+      $pipe = $null; $writer = $null; $reader = $null
+      try {
+        $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'RimeHint_Control', [System.IO.Pipes.PipeDirection]::InOut)
+        $pipe.Connect(400)
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        $writer = New-Object System.IO.StreamWriter($pipe, $utf8, 1024, $true)
+        $reader = New-Object System.IO.StreamReader($pipe, [System.Text.Encoding]::UTF8, $false, 1024, $true)
+        $writer.AutoFlush = $true
+        $writer.WriteLine('status')
+        $resp = $reader.ReadLine()
+        if ($resp) { Write-Host ('[提示条] ' + $resp); $ok = $true }
+      } catch { } finally {
+        if ($reader) { $reader.Dispose() }
+        if ($writer) { $writer.Dispose() }
+        if ($pipe) { $pipe.Dispose() }
+      }
+      if ($ok) { break }
+    }
+    if (-not $ok) { Write-Warning 'RimeHint 已复制但未确认启动成功，可运行 scripts\hint.ps1 -Action start 手动启动。' }
+  }
+  Write-Host ('[提示条] 安装目录 ' + $TargetDir + '；已有的 state.txt / mode_indicator.txt 保留不动。')
+  Write-Host ('[提示条] 控制命令：powershell -ExecutionPolicy Bypass -File "' + (Join-Path $RepoRoot 'scripts\hint.ps1') + '" -Action status')
+}
+
 function Test-WeaselDeployment {
   param([string]$UserDir)
   $build = Join-Path $UserDir 'build'
@@ -161,11 +231,22 @@ function Test-WeaselDeployment {
   }
   $bd = Get-Content -LiteralPath (Join-Path $build 'default.yaml') -Raw -Encoding UTF8
   if ($bd -notmatch 'schema:\s*rime_ice') { throw '校验失败：build\default.yaml 首方案不是 rime_ice' }
-  if ($bd -notmatch 'ascii_composer/switch_key/Shift_L:\s*commit_text') { throw '校验失败：build\default.yaml 中 Shift_L: commit_text 未生效' }
+  if ($bd -notmatch 'Shift_L:\s*commit_text') { throw '校验失败：build\default.yaml 中 Shift_L: commit_text 未生效' }
+  if ($bd -notmatch 'Shift_R:\s*commit_text') { throw '校验失败：build\default.yaml 中 Shift_R: commit_text 未生效' }
   $ls = Get-Content -LiteralPath (Join-Path $UserDir 'rime_ice.schema.yaml') -Raw -Encoding UTF8
   if ($ls -notmatch 'derive/\^\(\[zcs\]\)h/\$1/') { throw '校验失败：模糊音 zh→z 规则未出现在线上 schema' }
   if ($ls -notmatch 'derive/\^\(\[bjdpqtxmnl\]\)in\$/\$1ing/') { throw '校验失败：模糊音 in→ing 规则未出现在线上 schema' }
-  Write-Host '[校验] build 编译产物、默认方案 rime_ice、Shift_L: commit_text、模糊音规则 均在位'
+  if ($ls -notmatch 'lua_processor@\*rime_mode') { throw '校验失败：线上 rime_ice.schema.yaml 没有加载 lua_processor@*rime_mode' }
+  if (-not (Test-Path -LiteralPath (Join-Path $UserDir 'rime_ice.custom.yaml'))) { throw '校验失败：缺少 rime_ice.custom.yaml' }
+  if (-not (Test-Path -LiteralPath (Join-Path $UserDir 'lua\rime_mode.lua'))) { throw '校验失败：缺少 lua\rime_mode.lua' }
+  $bc = Get-Content -LiteralPath (Join-Path $build 'rime_ice.schema.yaml') -Raw -Encoding UTF8
+  if ($bc -notmatch 'lua_processor@\*rime_mode') { throw '校验失败：build\rime_ice.schema.yaml 未加载 lua_processor@*rime_mode（模式镜像未生效）' }
+  if ($bc -notmatch 'accept:\s*Tab,\s*send:\s*Down,\s*when:\s*has_menu') { throw '校验失败：Tab → Down 未进入 build 候选键位' }
+  if ($bc -notmatch 'accept:\s*"Shift\+Tab",\s*send:\s*Up,\s*when:\s*has_menu') { throw '校验失败：Shift+Tab → Up 未进入 build 候选键位' }
+  if ($bc -notmatch 'accept:\s*"Control\+c",\s*send:\s*Page_Down,\s*when:\s*has_menu') { throw '校验失败：Ctrl+C → Page_Down 未进入 build 候选键位' }
+  if ($bc -notmatch 'accept:\s*"Control\+a",\s*send:\s*Page_Up,\s*when:\s*has_menu') { throw '校验失败：Ctrl+A → Page_Up 未进入 build 候选键位' }
+  if ($bc -notmatch 'page_size:\s*5') { throw '校验失败：menu/page_size: 5 未生效' }
+  Write-Host '[校验] build 编译产物、rime_ice 方案、Shift_L/Shift_R: commit_text、4 条模糊音、Tab/Shift+Tab/Ctrl+C/Ctrl+A 键位、lua_processor@*rime_mode 均在位'
 }
 
 # ---- main ----
@@ -177,15 +258,21 @@ if ($PlanOnly) {
   Write-Host ("Weasel 安装目录: " + $(if ($weasel) { $weasel } else { '（未找到，请传 -WeaselDir）' }))
   Write-Host ("备份目录      : " + $BackupDir)
   Write-Host ("rime-ice 版本 : " + $RimeIceCommit + "（固定 SHA-256 " + $RimeIceZipSha256.Substring(0, 12) + "...）")
-  Write-Host ("覆盖文件      : default.custom.yaml, rime_ice.schema.yaml（来自 config\）")
+  Write-Host ("覆盖文件      : " + ($OverlayFiles -join ', ') + " + lua\" + $OverlayLua + "（来自 config\）")
   Write-Host ("复制上游文件  : " + ($CopyFiles -join ', '))
   Write-Host ("复制上游目录  : " + ($CopyDirs -join ', '))
   Write-Host ("是否部署      : " + $(if ($SkipDeploy) { '否（-SkipDeploy）' } else { '是（WeaselDeployer.exe /deploy）' }))
+  $hintPlanDir = if ($HintDir) { $HintDir } else { Join-Path $env:LOCALAPPDATA 'RimeHint' }
+  Write-Host ("RimeHint 目录 : " + $hintPlanDir + $(if ($NoHint -or $SkipDeploy) { '（跳过安装）' } else { '' }))
+  Write-Host ("RimeHint 动作 : " + $(if ($NoHint -or $SkipDeploy) { '不修改' } else { '复制 exe；' + $(if ($NoHintAutostart) { '不写开机自启；' } else { '注册 HKCU Run；' }) + $(if ($SkipHintRun) { '不启动进程' } else { '启动并等待管道响应' }) }))
   exit 0
 }
 if (-not $weasel) { throw '找不到小狼毫安装目录（需同时含 WeaselDeployer.exe 与 rime.dll）。请先安装 Weasel 0.18.x，或用 -WeaselDir 指定。' }
-if (-not (Test-Path -LiteralPath (Join-Path $OverlayDir 'rime_ice.schema.yaml'))) { throw "仓库不完整：缺少 $OverlayDir\rime_ice.schema.yaml" }
-if (-not (Test-Path -LiteralPath (Join-Path $OverlayDir 'default.custom.yaml'))) { throw "仓库不完整：缺少 $OverlayDir\default.custom.yaml" }
+foreach ($of in $OverlayFiles) {
+  if (-not (Test-Path -LiteralPath (Join-Path $OverlayDir $of))) { throw "仓库不完整：缺少 $OverlayDir\$of" }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $OverlayDir ('lua\' + $OverlayLua)))) { throw "仓库不完整：缺少 $OverlayDir\lua\$OverlayLua" }
+if (-not $HintDir) { $HintDir = Join-Path $env:LOCALAPPDATA 'RimeHint' }
 
 $TempRoot = Join-Path ([IO.Path]::GetTempPath()) ('deepseek-weasel-install-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $TempRoot -Force | Out-Null
@@ -210,14 +297,25 @@ try {
       Write-Warning "上游 rime-ice 缺少预期目录：$d"
     }
   }
-  Copy-Item -LiteralPath (Join-Path $OverlayDir 'rime_ice.schema.yaml') -Destination (Join-Path $RimeUserDir 'rime_ice.schema.yaml') -Force
-  Copy-Item -LiteralPath (Join-Path $OverlayDir 'default.custom.yaml') -Destination (Join-Path $RimeUserDir 'default.custom.yaml') -Force
-  Write-Host ("[复制] 已写入 " + $RimeUserDir + "（覆盖 default.custom.yaml 与 rime_ice.schema.yaml；weasel.custom.yaml 外观未动）")
+  foreach ($of in $OverlayFiles) {
+    Copy-Item -LiteralPath (Join-Path $OverlayDir $of) -Destination (Join-Path $RimeUserDir $of) -Force
+  }
+  $luaDstDir = Join-Path $RimeUserDir 'lua'
+  if (-not (Test-Path -LiteralPath $luaDstDir)) { New-Item -ItemType Directory -Path $luaDstDir -Force | Out-Null }
+  Copy-Item -LiteralPath (Join-Path $OverlayDir ('lua\' + $OverlayLua)) -Destination (Join-Path $luaDstDir $OverlayLua) -Force
+  Write-Host ("[复制] 已写入 " + $RimeUserDir + "（覆盖 " + ($OverlayFiles -join '、') + " 与 lua\" + $OverlayLua + "；weasel.custom.yaml 外观与 *.userdb 未动）")
   Invoke-WeaselDeploy -Dir $weasel -Skip:$SkipDeploy
   if (-not $SkipDeploy) {
     Test-WeaselDeployment -UserDir $RimeUserDir
-    Write-Host '[完成] 安装并部署成功。按 Shift 可切换中英文；回滚见 docs/REPORT.md 或 scripts\rollback.ps1。'
+    if (-not $NoHint) {
+      Install-RimeHint -TargetDir $HintDir -NoAutostart:$NoHintAutostart -NoRun:$SkipHintRun
+    } else {
+      Write-Host '[提示条] 跳过安装 RimeHint（-NoHint）'
+    }
+    Write-Host '[完成] 安装并部署成功。中 / 英切换用 Shift（徽标显示 中/英）；操作提示 API 见 scripts\hint.ps1；回滚见 docs\REPORT.md 或 scripts\rollback.ps1。'
     if ($backup) { Write-Host ("[回滚命令] powershell -ExecutionPolicy Bypass -File .\scripts\rollback.ps1 -BackupZip `"" + $backup + "`"") }
+  } else {
+    Write-Host '[跳过] -SkipDeploy：未部署、未校验，也未安装 RimeHint。'
   }
 } finally {
   Remove-Item -LiteralPath $TempRoot -Recurse -Force -ErrorAction SilentlyContinue

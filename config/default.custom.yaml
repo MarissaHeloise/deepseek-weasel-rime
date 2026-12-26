@@ -8,4 +8,6 @@ patch:
     - schema: cangjie5
     - schema: stroke
     - schema: terra_pinyin
+  # 左右 Shift 行为一致：组字中先提交已有中文，再切到英文并保持
   ascii_composer/switch_key/Shift_L: commit_text
+  ascii_composer/switch_key/Shift_R: commit_text

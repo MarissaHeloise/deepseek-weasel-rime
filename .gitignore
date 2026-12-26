@@ -11,3 +11,8 @@ backups/
 *.zip
 .DS_Store
 Thumbs.db
+# RimeHint 运行期状态（安装后生成，不应提交）
+hint/bin/state.txt
+hint/bin/mode_indicator.txt
+hint/bin/*.txt
+hint/bin/*.log
